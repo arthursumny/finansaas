@@ -219,7 +219,7 @@ export const CardFormModal = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
-      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[calc(100%-2rem)] max-w-md max-h-[90dvh] grid-cols-1 overflow-y-auto overscroll-contain">
         <DialogHeader>
           <DialogTitle>
             {isEditing ? 'Editar Cartão de Crédito' : 'Novo Cartão de Crédito'}

@@ -467,7 +467,7 @@ const TransactionList = ({
           <CardContent className="p-3 sm:p-6">
             {/* Layout Mobile: Stack Vertical */}
             <div className="block sm:hidden">
-              <div className="flex items-start gap-3 mb-3">
+              <div className="flex flex-wrap items-start gap-3 mb-3">
                 <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
                   transaction.type === "income" 
                     ? "bg-primary/10 text-primary" 
@@ -488,7 +488,7 @@ const TransactionList = ({
                       </Badge>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 mt-1 [overflow-wrap:anywhere]">
                     <Badge 
                       variant="secondary" 
                       className="text-xs font-medium bg-card text-secondary border-0"
@@ -539,22 +539,22 @@ const TransactionList = ({
                     )}
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className={`text-lg font-bold ${
+                <div className="shrink-0 text-right">
+                  <div className={`text-lg font-bold whitespace-nowrap ${
                     transaction.type === "income" ? "text-primary" : "text-destructive"
                   }`}>
                     {transaction.type === "income" ? "+" : "-"}{formatCurrency(transaction.amount)}
                   </div>
                   {transaction.discount_amount && transaction.discount_amount > 0 && (
                     <div className="text-xs text-secondary mt-1">
-                      <span className="line-through">{formatCurrency(transaction.original_amount || 0)}</span>
+                      <span className="whitespace-nowrap line-through">{formatCurrency(transaction.original_amount || 0)}</span>
                     </div>
                   )}
                 </div>
               </div>
               
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-y-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="flex items-center gap-1 text-secondary">
                     <Calendar className="w-3 h-3" />
                     {formatDate(transaction.date)}
@@ -579,7 +579,7 @@ const TransactionList = ({
                     variant="ghost"
                     size="icon"
                     onClick={() => handleMarkAsPaid(transaction)}
-                    className="h-8 w-8 hover:bg-card"
+                    className="h-10 w-10 hover:bg-card"
                     title={transaction.status === "paid" ? "Marcar como pendente" : "Marcar como pago"}
                   >
                     {transaction.status === "paid" ? (
@@ -592,7 +592,7 @@ const TransactionList = ({
                     variant="ghost"
                     size="icon"
                     onClick={() => onEdit(transaction)}
-                    className="h-8 w-8 hover:bg-card"
+                    className="h-10 w-10 hover:bg-card"
                     title="Editar transação"
                   >
                     <Edit className="w-3 h-3 text-secondary hover:text-foreground" />
@@ -601,7 +601,7 @@ const TransactionList = ({
                     variant="ghost"
                     size="icon"
                     onClick={() => handleDeleteClick(transaction)}
-                    className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                    className="h-10 w-10 text-destructive hover:text-destructive hover:bg-destructive/10"
                     title="Excluir transação"
                   >
                     <Trash2 className="w-3 h-3" />
@@ -610,13 +610,13 @@ const TransactionList = ({
               </div>
               
               {transaction.is_recurring && (
-                <div className="flex gap-2 mt-3 pt-3 border-t border-border">
+                <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-border">
                   {transaction.type === "expense" && (
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => handleAbatement(transaction)}
-                      className="h-7 text-xs px-2 text-primary hover:text-primary hover:bg-primary/10 font-medium flex-1"
+                      className="h-10 text-xs px-2 text-primary hover:text-primary hover:bg-primary/10 font-medium flex-1"
                       title="Abater empréstimo"
                     >
                       Abater
@@ -626,7 +626,7 @@ const TransactionList = ({
                     variant="ghost"
                     size="sm"
                     onClick={() => setRecurringToDelete(transaction)}
-                    className="h-7 text-xs px-2 text-destructive hover:text-destructive hover:bg-destructive/10 font-medium flex-1"
+                    className="h-10 text-xs px-2 text-destructive hover:text-destructive hover:bg-destructive/10 font-medium flex-1"
                     title="Excluir todas as recorrências"
                   >
                     Excluir Todas
@@ -636,9 +636,9 @@ const TransactionList = ({
             </div>
 
             {/* Layout Desktop: Horizontal */}
-            <div className="hidden sm:flex items-center justify-between">
-              <div className="flex items-center gap-4 flex-1">
-                <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
+            <div className="hidden flex-wrap items-center justify-between gap-y-3 sm:flex">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-4 sm:max-lg:basis-full">
+                <div className={`w-12 h-12 shrink-0 rounded-full flex items-center justify-center ${
                   transaction.type === "income" 
                     ? "bg-primary/10 text-primary" 
                     : "bg-destructive/10 text-destructive"
@@ -650,9 +650,9 @@ const TransactionList = ({
                   )}
                 </div>
 
-                <div className="flex-1">
+                <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <div className="flex items-center gap-3 mb-2 flex-wrap">
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <h4 className="font-semibold text-foreground text-base">{transaction.description}</h4>
                       {transaction.installment_total && transaction.installment_total > 1 && (
                         <Badge variant="outline" className="text-xs px-2 py-0.5 font-normal">
@@ -709,7 +709,7 @@ const TransactionList = ({
                       </>
                     )}
                   </div>
-                  <div className="flex items-center gap-4 text-sm">
+                  <div className="flex flex-wrap items-center gap-4 text-sm">
                     <span className="flex items-center gap-2 text-secondary">
                       <Calendar className="w-4 h-4" />
                       {formatDate(transaction.date)}
@@ -730,27 +730,27 @@ const TransactionList = ({
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <div className={`text-xl font-bold ${
+                <div className="shrink-0 text-right">
+                  <div className={`text-xl font-bold whitespace-nowrap ${
                     transaction.type === "income" ? "text-primary" : "text-destructive"
                   }`}>
                     {transaction.type === "income" ? "+" : "-"}{formatCurrency(transaction.amount)}
                   </div>
                   {transaction.discount_amount && transaction.discount_amount > 0 && (
                     <div className="text-xs text-secondary mt-1">
-                      <span className="line-through">{formatCurrency(transaction.original_amount || 0)}</span>
-                      <span className="ml-2 text-primary font-medium">-{formatCurrency(transaction.discount_amount)}</span>
+                      <span className="whitespace-nowrap line-through">{formatCurrency(transaction.original_amount || 0)}</span>
+                      <span className="ml-2 whitespace-nowrap text-primary font-medium">-{formatCurrency(transaction.discount_amount)}</span>
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 ml-6">
+              <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 lg:ml-6">
                 <Button
                   variant="ghost"
                   size="icon"
                   onClick={() => handleMarkAsPaid(transaction)}
-                  className="h-9 w-9 hover:bg-card"
+                  className="h-10 w-10 xl:h-9 xl:w-9 hover:bg-card"
                   title={transaction.status === "paid" ? "Marcar como pendente" : "Marcar como pago"}
                 >
                   {transaction.status === "paid" ? (
@@ -763,7 +763,7 @@ const TransactionList = ({
                   variant="ghost"
                   size="icon"
                   onClick={() => onEdit(transaction)}
-                  className="h-9 w-9 hover:bg-card"
+                  className="h-10 w-10 xl:h-9 xl:w-9 hover:bg-card"
                   title="Editar transação"
                 >
                   <Edit className="w-4 h-4 text-secondary hover:text-foreground" />
@@ -772,7 +772,7 @@ const TransactionList = ({
                   variant="ghost"
                   size="icon"
                   onClick={() => handleDeleteClick(transaction)}
-                  className="h-9 w-9 text-destructive hover:text-destructive hover:bg-destructive/10"
+                  className="h-10 w-10 xl:h-9 xl:w-9 text-destructive hover:text-destructive hover:bg-destructive/10"
                   title="Excluir transação"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -784,7 +784,7 @@ const TransactionList = ({
                         variant="ghost"
                         size="sm"
                         onClick={() => handleAbatement(transaction)}
-                        className="h-9 text-xs px-3 text-primary hover:text-primary hover:bg-primary/10 font-medium"
+                        className="h-10 xl:h-9 text-xs px-3 text-primary hover:text-primary hover:bg-primary/10 font-medium"
                         title="Abater empréstimo"
                       >
                         Abater
@@ -794,7 +794,7 @@ const TransactionList = ({
                       variant="ghost"
                       size="sm"
                       onClick={() => setRecurringToDelete(transaction)}
-                      className="h-9 text-xs px-3 text-destructive hover:text-destructive hover:bg-destructive/10 font-medium"
+                      className="h-10 xl:h-9 text-xs px-3 text-destructive hover:text-destructive hover:bg-destructive/10 font-medium"
                       title="Excluir todas as recorrências"
                     >
                       Excluir Todas

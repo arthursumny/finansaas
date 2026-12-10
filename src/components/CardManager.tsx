@@ -169,7 +169,7 @@ export const CardManager = ({ onBack }: CardManagerProps) => {
 
                 <CardHeader className="pb-3 pt-4 px-5">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5 [overflow-wrap:anywhere]">
                       <div
                         className="w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0 shadow-sm"
                         style={{ backgroundColor: cardItem.color || '#6366f1' }}
@@ -219,7 +219,7 @@ export const CardManager = ({ onBack }: CardManagerProps) => {
                     </div>
 
                     {/* Ações */}
-                    <div className="flex items-center gap-1 opacity-90 sm:opacity-75 sm:group-hover:opacity-100 transition-opacity">
+                    <div className="flex shrink-0 items-center gap-1 opacity-90 sm:opacity-75 sm:group-hover:opacity-100 transition-opacity">
                       <Button
                         variant="ghost"
                         size="icon"

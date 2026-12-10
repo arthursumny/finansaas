@@ -144,7 +144,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ open, onOpenChange }) 
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[calc(100%-2rem)] max-w-4xl max-h-[90dvh] grid-cols-1 overflow-y-auto overscroll-contain">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Download className="w-5 h-5" />
@@ -206,7 +206,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ open, onOpenChange }) 
         {step === 'preview' && preview && (
           <div className="space-y-6">
             {/* Resumo */}
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="bg-muted/50 rounded-lg p-4 text-center">
                 <div className="text-2xl font-bold text-primary">{preview.total_count}</div>
                 <div className="text-sm text-muted-foreground">Total de linhas</div>
@@ -246,7 +246,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ open, onOpenChange }) 
                         <TableCell className="max-w-xs truncate">
                           {transaction.description}
                         </TableCell>
-                        <TableCell className="font-mono">
+                        <TableCell className="whitespace-nowrap font-mono">
                           {formatCurrency(transaction.amount)}
                         </TableCell>
                         <TableCell>

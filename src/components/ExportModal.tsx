@@ -105,7 +105,7 @@ const ExportModal = ({ isOpen, onClose, transactions }: ExportModalProps) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="w-[calc(100%-2rem)] max-w-[500px] max-h-[90dvh] grid-cols-1 overflow-y-auto overscroll-contain">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Download className="w-5 h-5" />
@@ -128,7 +128,7 @@ const ExportModal = ({ isOpen, onClose, transactions }: ExportModalProps) => {
                 )}
                 onClick={() => setExportFormat('pdf')}
               >
-                <CardContent className="p-4 text-center">
+                <CardContent className="p-2 text-center sm:p-4">
                   <FileText className="w-8 h-8 mx-auto mb-2 text-red-500" />
                   <p className="text-sm font-medium">PDF</p>
                   <p className="text-xs text-muted-foreground">Relatório formatado</p>
@@ -142,7 +142,7 @@ const ExportModal = ({ isOpen, onClose, transactions }: ExportModalProps) => {
                 )}
                 onClick={() => setExportFormat('excel')}
               >
-                <CardContent className="p-4 text-center">
+                <CardContent className="p-2 text-center sm:p-4">
                   <FileSpreadsheet className="w-8 h-8 mx-auto mb-2 text-green-500" />
                   <p className="text-sm font-medium">Excel</p>
                   <p className="text-xs text-muted-foreground">Planilha editável</p>
@@ -156,7 +156,7 @@ const ExportModal = ({ isOpen, onClose, transactions }: ExportModalProps) => {
                 )}
                 onClick={() => setExportFormat('csv')}
               >
-                <CardContent className="p-4 text-center">
+                <CardContent className="p-2 text-center sm:p-4">
                   <FileSpreadsheet className="w-8 h-8 mx-auto mb-2 text-blue-500" />
                   <p className="text-sm font-medium">CSV</p>
                   <p className="text-xs text-muted-foreground">Dados simples</p>
@@ -192,7 +192,7 @@ const ExportModal = ({ isOpen, onClose, transactions }: ExportModalProps) => {
             </div>
             
             {useCustomDateRange && (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label className="text-xs text-muted-foreground">Data Início</Label>
                   <Popover>
@@ -295,7 +295,7 @@ const ExportModal = ({ isOpen, onClose, transactions }: ExportModalProps) => {
         </div>
         
         {/* Botões de Ação */}
-        <div className="flex gap-3 pt-4">
+        <div className="flex flex-wrap gap-3 pt-4">
           <Button 
             variant="outline" 
             onClick={handleClose}

@@ -318,7 +318,7 @@ const TransactionForm = ({ onSubmit, onClose, initialData, isEditing = false }: 
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-6 z-50">
-      <Card className="w-full max-w-lg max-h-[90vh] overflow-y-auto border-0 shadow-xl">
+      <Card className="w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain border-0 shadow-xl">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-6">
           <div className="space-y-1">
             <CardTitle className="text-xl font-medium text-foreground">
@@ -413,7 +413,7 @@ const TransactionForm = ({ onSubmit, onClose, initialData, isEditing = false }: 
                       <Badge
                         key={tagId}
                         variant="secondary"
-                        className="cursor-pointer hover:opacity-80"
+                        className="max-w-full cursor-pointer [overflow-wrap:anywhere] hover:opacity-80"
                         style={{ backgroundColor: tag.color + '20', borderColor: tag.color + '40', color: tag.color }}
                         onClick={() => handleToggleTag(tagId)}
                       >
@@ -432,7 +432,7 @@ const TransactionForm = ({ onSubmit, onClose, initialData, isEditing = false }: 
                     <Badge
                       key={tag.id}
                       variant="outline"
-                      className="cursor-pointer hover:bg-accent"
+                      className="max-w-full cursor-pointer [overflow-wrap:anywhere] hover:bg-accent"
                       style={{ borderColor: tag.color + '60' }}
                       onClick={() => handleToggleTag(tag.id)}
                     >

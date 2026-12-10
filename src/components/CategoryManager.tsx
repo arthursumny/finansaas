@@ -113,7 +113,7 @@ export const CategoryManager = ({ onBack }: CategoryManagerProps) => {
     return (
       <Card className="border-0 shadow-sm">
         <CardHeader className="pb-4">
-          <CardTitle className="flex items-center justify-between text-lg">
+          <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-lg">
             <div className="flex items-center gap-2">
               <Icon className={`h-5 w-5 ${typeColor}`} />
               <span>Categorias de {typeLabel}</span>
@@ -144,7 +144,7 @@ export const CategoryManager = ({ onBack }: CategoryManagerProps) => {
                   key={category.id}
                   className="flex items-center justify-between p-3 bg-muted/30 rounded-lg hover:bg-muted/50 transition-colors"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3 [overflow-wrap:anywhere]">
                     <div className={`w-3 h-3 rounded-full ${
                       type === 'income' ? 'bg-primary' : 'bg-destructive'
                     }`} />

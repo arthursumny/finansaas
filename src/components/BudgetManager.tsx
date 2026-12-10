@@ -186,20 +186,20 @@ export const BudgetManager = ({ onBack }: BudgetManagerProps) => {
         </CardHeader>
         <CardContent className="space-y-4">
           {/* Valores */}
-          <div className="grid grid-cols-3 gap-4 text-sm">
+          <div className="flex flex-wrap gap-4 text-sm xl:grid xl:grid-cols-3">
             <div>
               <p className="text-muted-foreground">Orçamento</p>
-              <p className="font-semibold">{formatCurrency(budget.amount)}</p>
+              <p className="whitespace-nowrap font-semibold">{formatCurrency(budget.amount)}</p>
             </div>
             <div>
               <p className="text-muted-foreground">Gasto</p>
-              <p className={`font-semibold ${isOverBudget ? 'text-destructive' : 'text-foreground'}`}>
+              <p className={`whitespace-nowrap font-semibold ${isOverBudget ? 'text-destructive' : 'text-foreground'}`}>
                 {formatCurrency(spent)}
               </p>
             </div>
             <div>
               <p className="text-muted-foreground">Restante</p>
-              <p className={`font-semibold ${
+              <p className={`whitespace-nowrap font-semibold ${
                 remaining < 0 ? 'text-destructive' : 'text-primary'
               }`}>
                 {formatCurrency(remaining)}
@@ -274,7 +274,7 @@ export const BudgetManager = ({ onBack }: BudgetManagerProps) => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Gerenciar Orçamentos</h2>
           <p className="text-muted-foreground mt-1">

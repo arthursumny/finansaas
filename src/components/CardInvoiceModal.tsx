@@ -481,12 +481,12 @@ export const CardInvoiceModal = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[calc(100%-2rem)] max-w-3xl max-h-[90dvh] grid-cols-1 overflow-y-auto overscroll-contain">
         <DialogHeader className="border-b pb-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3 [overflow-wrap:anywhere]">
               <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-sm"
+                className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-white shadow-sm"
                 style={{ backgroundColor: card.color || '#6366f1' }}
               >
                 <CreditCard className="w-5 h-5" />
@@ -535,7 +535,7 @@ export const CardInvoiceModal = ({
             </div>
 
             {/* Seletor de Fatura */}
-            <div className="w-full sm:w-56">
+            <div className="w-full sm:w-56 sm:shrink-0">
               <Select value={selectedMonth} onValueChange={setSelectedMonth} disabled={loading}>
                 <SelectTrigger className="h-9">
                   <Calendar className="w-4 h-4 mr-2 text-muted-foreground" />
@@ -562,13 +562,13 @@ export const CardInvoiceModal = ({
             Não foi possível carregar as informações desta fatura.
           </div>
         ) : (
-          <div className="space-y-6 pt-2">
+          <div className="min-w-0 space-y-6 pt-2">
             {/* Bloco de Resumo da Fatura */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {/* Total da Fatura */}
               <div className="p-4 rounded-xl border bg-card/60 space-y-1">
                 <span className="text-xs font-medium text-muted-foreground">Total da Fatura</span>
-                <div className="text-2xl font-bold text-foreground">
+                <div className="whitespace-nowrap text-2xl font-bold text-foreground">
                   {formatCurrency(invoice.total)}
                 </div>
                 <div className="text-xs text-muted-foreground">
@@ -592,28 +592,28 @@ export const CardInvoiceModal = ({
 
               {/* Status de Pagamento (3 linhas) */}
               <div className="p-4 rounded-xl border bg-card/60 space-y-1">
-                <div className="flex justify-between items-center">
+                <div className="flex flex-wrap justify-between items-center gap-x-2">
                   <span className="text-xs font-medium text-muted-foreground">Status dos Pagamentos</span>
                 </div>
                 <div className="space-y-1 text-xs pt-1">
-                  <div className="flex justify-between items-center">
+                  <div className="flex flex-wrap justify-between items-center gap-x-2">
                     <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                       <CheckCircle2 className="w-3.5 h-3.5" /> Pago
                     </span>
-                    <span className="font-semibold">{formatCurrency(invoice.paid_total)}</span>
+                    <span className="whitespace-nowrap font-semibold">{formatCurrency(invoice.paid_total)}</span>
                   </div>
-                  <div className="flex justify-between items-center">
+                  <div className="flex flex-wrap justify-between items-center gap-x-2">
                     <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
                       <AlertCircle className="w-3.5 h-3.5" /> Pendente
                     </span>
-                    <span className="font-semibold">{formatCurrency(invoice.pending_total)}</span>
+                    <span className="whitespace-nowrap font-semibold">{formatCurrency(invoice.pending_total)}</span>
                   </div>
-                  <div className="flex justify-between items-center">
+                  <div className="flex flex-wrap justify-between items-center gap-x-2">
                     <span className="flex items-center gap-1 text-muted-foreground">
                       <DollarSign className="w-3.5 h-3.5 text-primary" /> Pagamento mínimo
                     </span>
                     <span className="font-semibold">
-                      {formatCurrency(invoice.minimum_remaining ?? invoice.minimum_payment ?? 0)}
+                      <span className="whitespace-nowrap">{formatCurrency(invoice.minimum_remaining ?? invoice.minimum_payment ?? 0)}</span>
                       {invoice.minimum_remaining !== undefined &&
                         invoice.minimum_payment !== undefined &&
                         invoice.minimum_remaining < invoice.minimum_payment && (
@@ -704,7 +704,7 @@ export const CardInvoiceModal = ({
                   Nenhuma transação vinculada a este cartão neste ciclo.
                 </div>
               ) : (
-                <div className="border rounded-xl overflow-hidden bg-card">
+                <div className="min-w-0 border rounded-xl overflow-hidden bg-card">
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-muted/50">
@@ -757,7 +757,7 @@ export const CardInvoiceModal = ({
                               {tx.status === 'paid' ? 'Pago' : 'Pendente'}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-right font-semibold text-sm text-foreground">
+                          <TableCell className="whitespace-nowrap text-right font-semibold text-sm text-foreground">
                             {formatCurrency(tx.amount)}
                           </TableCell>
                           <TableCell className="text-right whitespace-nowrap">
@@ -937,7 +937,7 @@ export const CardInvoiceModal = ({
 
       {/* Dialog para edição rápida do lançamento da fatura */}
       <Dialog open={Boolean(editingTx)} onOpenChange={(open) => !open && !isSavingEdit && setEditingTx(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="w-[calc(100%-2rem)] max-w-md max-h-[90dvh] grid-cols-1 overflow-y-auto overscroll-contain">
           <DialogHeader>
             <DialogTitle>Editar Lançamento</DialogTitle>
             <DialogDescription>

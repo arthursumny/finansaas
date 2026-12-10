@@ -119,7 +119,7 @@ export const TagManager = ({ onBack }: TagManagerProps) => {
 
       <Card className="border-0 shadow-sm">
         <CardHeader className="pb-4">
-          <CardTitle className="flex items-center justify-between text-lg">
+          <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-lg">
             <div className="flex items-center gap-2">
               <TagIcon className="h-5 w-5 text-primary" />
               <span>Suas Tags</span>
@@ -151,7 +151,7 @@ export const TagManager = ({ onBack }: TagManagerProps) => {
                   key={tag.id}
                   className="flex items-center justify-between p-3 bg-muted/30 rounded-lg hover:bg-muted/50 transition-colors"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3 [overflow-wrap:anywhere]">
                     <div 
                       className="w-4 h-4 rounded-full"
                       style={{ backgroundColor: tag.color }}

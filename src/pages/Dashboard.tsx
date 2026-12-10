@@ -451,8 +451,8 @@ const Dashboard = () => {
       {/* Header */}
       <div className="bg-card border-b border-secondary/20">
         <div className="container mx-auto px-3 sm:px-6 py-3 sm:py-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 sm:gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-4">
               {(showCategoryManager || showBudgetManager || showGoalManager || showTagManager || showSubscriptionManager || showApiTokenManager || showCardManager) && (
                 <Button
                   variant="ghost"
@@ -578,25 +578,29 @@ const Dashboard = () => {
                 />
               )}
             </div>
-            <div className="flex items-center gap-1 sm:gap-2">
-              {/* Menu hambúrguer para dispositivos móveis */}
-              <div className="sm:hidden">
+            <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
+              {/* Menu hambúrguer para celulares e tablets */}
+              <div className="shrink-0 xl:hidden">
                 {!showCategoryManager && !showBudgetManager && !showGoalManager && !showTagManager && !showSubscriptionManager && !showApiTokenManager && !showCardManager && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-8 w-8 px-2 border-secondary/30 text-secondary hover:bg-card hover:border-secondary"
+                        className="h-10 w-10 px-2 border-secondary/30 text-secondary hover:bg-card hover:border-secondary"
                         title="Menu"
                       >
                         <Menu className="w-4 h-4" />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuContent align="end" className="w-52 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto [&_[role=menuitem]]:min-h-10">
                       <DropdownMenuItem onClick={() => setShowCharts(!showCharts)}>
                         <BarChart3 className="w-4 h-4 mr-2" />
                         {showCharts ? "Ocultar Gráficos" : "Mostrar Gráficos"}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setShowImportModal(true)}>
+                        <Upload className="w-4 h-4 mr-2" />
+                        Importar
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => setShowExportModal(true)}>
                         <Download className="w-4 h-4 mr-2" />
@@ -646,7 +650,7 @@ const Dashboard = () => {
               </div>
 
               {/* Botões individuais para telas maiores */}
-              <div className="hidden sm:flex items-center gap-2">
+              <div className="hidden min-w-0 flex-wrap items-center justify-end gap-2 xl:flex">
                 {!showCategoryManager && !showBudgetManager && !showGoalManager && !showTagManager && !showSubscriptionManager && !showApiTokenManager && !showCardManager && (
                   <Button
                     variant={showCharts ? "default" : "outline"}
@@ -781,10 +785,10 @@ const Dashboard = () => {
               </div>
 
               {/* Botões sempre visíveis */}
-              <div className="h-8 sm:h-9">
+              <div className="h-8 shrink-0 sm:h-9">
                 <ThemeToggle />
               </div>
-              <Button variant="outline" size="sm" onClick={handleLogout} className="h-8 sm:h-9 w-8 sm:w-auto px-2 sm:px-3 border-secondary/30 text-secondary hover:bg-card hover:border-secondary">
+              <Button variant="outline" size="sm" onClick={handleLogout} className="h-8 shrink-0 sm:h-9 w-8 sm:w-auto px-2 sm:px-3 border-secondary/30 text-secondary hover:bg-card hover:border-secondary">
                 <LogOut className="w-4 h-4 sm:mr-2" />
                 <span className="hidden sm:inline">Sair</span>
               </Button>
@@ -825,7 +829,7 @@ const Dashboard = () => {
         </Card>
 
         {/* Cards de Resumo */}
-        <div className={`grid gap-3 sm:gap-6 grid-cols-1 sm:grid-cols-2 ${activeCardSummaries.length > 0 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
+        <div className={`grid gap-3 sm:gap-6 grid-cols-1 sm:grid-cols-2 ${activeCardSummaries.length > 0 ? 'lg:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-3 xl:grid-cols-4'}`}>
           <Card className="border-0 shadow-sm hover:shadow-lg transition-all duration-200 bg-card">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 sm:pb-3 px-3 sm:px-6 pt-3 sm:pt-6">
               <CardTitle className="text-xs sm:text-sm font-medium text-secondary">Receitas</CardTitle>
@@ -834,7 +838,7 @@ const Dashboard = () => {
               </div>
             </CardHeader>
             <CardContent className="px-3 sm:px-6 pb-3 sm:pb-6">
-              <div className="text-base sm:text-2xl font-semibold text-foreground">
+              <div className="whitespace-nowrap text-base sm:text-2xl font-semibold text-foreground">
                 {formatCurrency(monthlyIncome)}
               </div>
             </CardContent>
@@ -848,7 +852,7 @@ const Dashboard = () => {
               </div>
             </CardHeader>
             <CardContent className="px-3 sm:px-6 pb-3 sm:pb-6">
-              <div className="text-base sm:text-2xl font-semibold text-foreground">
+              <div className="whitespace-nowrap text-base sm:text-2xl font-semibold text-foreground">
                 {formatCurrency(monthlyExpenses)}
               </div>
             </CardContent>
@@ -875,7 +879,7 @@ const Dashboard = () => {
               </div>
             </CardHeader>
             <CardContent className="px-3 sm:px-6 pb-3 sm:pb-6">
-              <div className={`text-base sm:text-2xl font-semibold ${monthlyBalance >= 0 ? 'text-primary' : 'text-destructive'}`}>
+              <div className={`whitespace-nowrap text-base sm:text-2xl font-semibold ${monthlyBalance >= 0 ? 'text-primary' : 'text-destructive'}`}>
                 {formatCurrency(monthlyBalance)}
               </div>
             </CardContent>
@@ -900,7 +904,7 @@ const Dashboard = () => {
               </div>
             </CardHeader>
             <CardContent className="px-3 sm:px-6 pb-3 sm:pb-6">
-              <div className="text-base sm:text-2xl font-semibold text-primary">
+              <div className="whitespace-nowrap text-base sm:text-2xl font-semibold text-primary">
                 {formatCurrency(accumulatedBalance)}
               </div>
             </CardContent>
@@ -921,7 +925,7 @@ const Dashboard = () => {
               </CardHeader>
               <CardContent className="px-3 sm:px-6 pb-3 sm:pb-6 space-y-2">
                 <div>
-                  <div className="text-base sm:text-2xl font-semibold text-foreground">
+                  <div className="whitespace-nowrap text-base sm:text-2xl font-semibold text-foreground">
                     {formatCurrency(totalOpenInvoices)}
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-1">
@@ -963,7 +967,7 @@ const Dashboard = () => {
                             }`}
                           >
                             <span className="truncate mr-1">{card.name}</span>
-                            <span className="shrink-0 font-medium">
+                            <span className="shrink-0 whitespace-nowrap font-medium">
                               {isToday
                                 ? 'Fecha hoje'
                                 : `Fecha em ${card.days_until_closing} ${card.days_until_closing === 1 ? 'dia' : 'dias'}`}
@@ -1077,12 +1081,12 @@ const Dashboard = () => {
           <Card className="border-0 shadow-sm bg-card">
             <CardHeader className="pb-3 px-4 sm:px-6">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
+                <div className="min-w-0">
                   <CardTitle className="text-base sm:text-lg font-medium text-foreground flex items-center gap-2">
                     <Tag className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
                     {selectedTagIds.length === 1 ? "Total da Tag" : "Total das Tags"}
                   </CardTitle>
-                  <CardDescription className="mt-2 flex flex-wrap gap-2">
+                  <CardDescription className="mt-2 flex min-w-0 flex-wrap gap-2 [overflow-wrap:anywhere]">
                     {selectedTags.length > 0 ? (
                       selectedTags.map(tag => (
                         <Badge
@@ -1102,8 +1106,8 @@ const Dashboard = () => {
                     )}
                   </CardDescription>
                 </div>
-                <div className="text-left sm:text-right">
-                  <div className={`text-2xl font-semibold ${tagFilterBalance >= 0 ? 'text-primary' : 'text-destructive'}`}>
+                <div className="shrink-0 text-left sm:text-right">
+                  <div className={`whitespace-nowrap text-2xl font-semibold ${tagFilterBalance >= 0 ? 'text-primary' : 'text-destructive'}`}>
                     {formatCurrency(tagFilterBalance)}
                   </div>
                   <p className="text-xs text-secondary">
@@ -1118,7 +1122,7 @@ const Dashboard = () => {
                   <p className="text-xs font-medium text-secondary">
                     Receitas com {selectedTagIds.length === 1 ? "a tag" : "as tags"}
                   </p>
-                  <p className="mt-1 text-lg font-semibold text-primary">
+                  <p className="mt-1 whitespace-nowrap text-lg font-semibold text-primary">
                     {formatCurrency(tagFilterSummary.income)}
                   </p>
                 </div>
@@ -1126,7 +1130,7 @@ const Dashboard = () => {
                   <p className="text-xs font-medium text-secondary">
                     Despesas com {selectedTagIds.length === 1 ? "a tag" : "as tags"}
                   </p>
-                  <p className="mt-1 text-lg font-semibold text-destructive">
+                  <p className="mt-1 whitespace-nowrap text-lg font-semibold text-destructive">
                     {formatCurrency(tagFilterSummary.expenses)}
                   </p>
                 </div>
@@ -1213,8 +1217,8 @@ const Dashboard = () => {
 
       {/* Gerenciador de Categorias */}
       {showCategoryManager && (
-        <div className="fixed inset-0 bg-background z-50 overflow-auto">
-          <div className="container mx-auto px-4 sm:px-6 py-6">
+        <div className="fixed inset-0 z-50 bg-background">
+          <div className="container mx-auto max-h-[90dvh] overflow-auto overscroll-contain px-4 sm:px-6 py-6">
             <CategoryManager onBack={() => setShowCategoryManager(false)} />
           </div>
         </div>
@@ -1222,8 +1226,8 @@ const Dashboard = () => {
 
       {/* Gerenciador de Orçamentos */}
       {showBudgetManager && (
-        <div className="fixed inset-0 bg-background z-50 overflow-auto">
-          <div className="container mx-auto px-4 sm:px-6 py-6">
+        <div className="fixed inset-0 z-50 bg-background">
+          <div className="container mx-auto max-h-[90dvh] overflow-auto overscroll-contain px-4 sm:px-6 py-6">
             <BudgetManager onBack={() => setShowBudgetManager(false)} />
           </div>
         </div>
@@ -1231,8 +1235,8 @@ const Dashboard = () => {
 
       {/* Gerenciador de Metas */}
       {showGoalManager && (
-        <div className="fixed inset-0 bg-background z-50 overflow-auto">
-          <div className="container mx-auto px-4 sm:px-6 py-6">
+        <div className="fixed inset-0 z-50 bg-background">
+          <div className="container mx-auto max-h-[90dvh] overflow-auto overscroll-contain px-4 sm:px-6 py-6">
             <GoalManager onBack={() => setShowGoalManager(false)} />
           </div>
         </div>
@@ -1240,8 +1244,8 @@ const Dashboard = () => {
 
       {/* Gerenciador de Tags */}
       {showTagManager && (
-        <div className="fixed inset-0 bg-background z-50 overflow-auto">
-          <div className="container mx-auto px-4 sm:px-6 py-6">
+        <div className="fixed inset-0 z-50 bg-background">
+          <div className="container mx-auto max-h-[90dvh] overflow-auto overscroll-contain px-4 sm:px-6 py-6">
             <TagManager onBack={() => setShowTagManager(false)} />
           </div>
         </div>
@@ -1249,8 +1253,8 @@ const Dashboard = () => {
 
       {/* Gerenciador de Assinaturas */}
       {showSubscriptionManager && (
-        <div className="fixed inset-0 bg-background z-50 overflow-auto">
-          <div className="container mx-auto px-4 sm:px-6 py-6">
+        <div className="fixed inset-0 z-50 bg-background">
+          <div className="container mx-auto max-h-[90dvh] overflow-auto overscroll-contain px-4 sm:px-6 py-6">
             <SubscriptionManager
               onBack={() => setShowSubscriptionManager(false)}
               subscriptions={subscriptions}
@@ -1265,8 +1269,8 @@ const Dashboard = () => {
 
       {/* Gerenciador de Tokens da API */}
       {showApiTokenManager && (
-        <div className="fixed inset-0 bg-background z-50 overflow-auto">
-          <div className="container mx-auto px-4 sm:px-6 py-6">
+        <div className="fixed inset-0 z-50 bg-background">
+          <div className="container mx-auto max-h-[90dvh] overflow-auto overscroll-contain px-4 sm:px-6 py-6">
             <ApiTokenManager onBack={() => setShowApiTokenManager(false)} />
           </div>
         </div>
@@ -1274,8 +1278,8 @@ const Dashboard = () => {
 
       {/* Gerenciador de Cartões de Crédito */}
       {showCardManager && (
-        <div className="fixed inset-0 bg-background z-50 overflow-auto">
-          <div className="container mx-auto px-4 sm:px-6 py-6">
+        <div className="fixed inset-0 z-50 bg-background">
+          <div className="container mx-auto max-h-[90dvh] overflow-auto overscroll-contain px-4 sm:px-6 py-6">
             <CardManager onBack={() => setShowCardManager(false)} />
           </div>
         </div>

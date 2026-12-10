@@ -102,7 +102,7 @@ const TransactionFiltersComponent = ({
   return (
     <div className="space-y-4">
       {/* Botão de toggle dos filtros */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button
           variant="outline"
           onClick={onToggle}
@@ -285,7 +285,7 @@ const TransactionFiltersComponent = ({
                   <TagIcon className="w-4 h-4" />
                   Tags
                 </Label>
-                <div className="flex flex-wrap gap-2 p-3 border rounded-md bg-muted/30 min-h-[3rem]">
+                <div className="flex min-w-0 flex-wrap gap-2 p-3 border rounded-md bg-muted/30 min-h-[3rem]">
                   {tags.length === 0 ? (
                     <span className="text-sm text-muted-foreground">Nenhuma tag disponível</span>
                   ) : (
@@ -295,7 +295,7 @@ const TransactionFiltersComponent = ({
                         <Badge
                           key={tag.id}
                           variant={isSelected ? "default" : "outline"}
-                          className="cursor-pointer transition-all hover:opacity-80"
+                          className="max-w-full cursor-pointer [overflow-wrap:anywhere] transition-all hover:opacity-80"
                           style={isSelected ? {
                             backgroundColor: tag.color,
                             borderColor: tag.color,
@@ -324,12 +324,12 @@ const TransactionFiltersComponent = ({
             {activeFiltersCount > 0 && (
               <div className="space-y-2">
                 <Label>Filtros ativos:</Label>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex min-w-0 flex-wrap gap-2 [overflow-wrap:anywhere] [&>div]:max-w-full">
                   {localFilters.searchTerm && (
                     <Badge variant="secondary" className="flex items-center gap-1">
                       Busca: "{localFilters.searchTerm}"
                       <X 
-                        className="w-3 h-3 cursor-pointer" 
+                        className="w-3 h-3 shrink-0 cursor-pointer"
                         onClick={() => removeFilter('searchTerm')}
                       />
                     </Badge>
@@ -338,7 +338,7 @@ const TransactionFiltersComponent = ({
                     <Badge variant="secondary" className="flex items-center gap-1">
                       Início: {localFilters.dateStart}
                       <X 
-                        className="w-3 h-3 cursor-pointer" 
+                        className="w-3 h-3 shrink-0 cursor-pointer"
                         onClick={() => removeFilter('dateStart')}
                       />
                     </Badge>
@@ -347,7 +347,7 @@ const TransactionFiltersComponent = ({
                     <Badge variant="secondary" className="flex items-center gap-1">
                       Fim: {localFilters.dateEnd}
                       <X 
-                        className="w-3 h-3 cursor-pointer" 
+                        className="w-3 h-3 shrink-0 cursor-pointer"
                         onClick={() => removeFilter('dateEnd')}
                       />
                     </Badge>
@@ -356,7 +356,7 @@ const TransactionFiltersComponent = ({
                     <Badge variant="secondary" className="flex items-center gap-1">
                       Categoria: {localFilters.category}
                       <X 
-                        className="w-3 h-3 cursor-pointer" 
+                        className="w-3 h-3 shrink-0 cursor-pointer"
                         onClick={() => removeFilter('category')}
                       />
                     </Badge>
@@ -365,7 +365,7 @@ const TransactionFiltersComponent = ({
                     <Badge variant="secondary" className="flex items-center gap-1">
                       Tipo: {localFilters.type === 'income' ? 'Receita' : 'Despesa'}
                       <X 
-                        className="w-3 h-3 cursor-pointer" 
+                        className="w-3 h-3 shrink-0 cursor-pointer"
                         onClick={() => removeFilter('type')}
                       />
                     </Badge>
@@ -374,7 +374,7 @@ const TransactionFiltersComponent = ({
                     <Badge variant="secondary" className="flex items-center gap-1">
                       Status: {localFilters.status === 'paid' ? 'Pago' : 'Pendente'}
                       <X 
-                        className="w-3 h-3 cursor-pointer" 
+                        className="w-3 h-3 shrink-0 cursor-pointer"
                         onClick={() => removeFilter('status')}
                       />
                     </Badge>
@@ -383,7 +383,7 @@ const TransactionFiltersComponent = ({
                     <Badge variant="secondary" className="flex items-center gap-1">
                       Min: R$ {localFilters.minAmount.toFixed(2)}
                       <X 
-                        className="w-3 h-3 cursor-pointer" 
+                        className="w-3 h-3 shrink-0 cursor-pointer"
                         onClick={() => removeFilter('minAmount')}
                       />
                     </Badge>
@@ -392,7 +392,7 @@ const TransactionFiltersComponent = ({
                     <Badge variant="secondary" className="flex items-center gap-1">
                       Max: R$ {localFilters.maxAmount.toFixed(2)}
                       <X 
-                        className="w-3 h-3 cursor-pointer" 
+                        className="w-3 h-3 shrink-0 cursor-pointer"
                         onClick={() => removeFilter('maxAmount')}
                       />
                     </Badge>
@@ -415,7 +415,7 @@ const TransactionFiltersComponent = ({
                           >
                             Tag: {tag.name}
                             <X 
-                              className="w-3 h-3 cursor-pointer" 
+                              className="w-3 h-3 shrink-0 cursor-pointer"
                               onClick={() => toggleTagFilter(tagId)}
                             />
                           </Badge>

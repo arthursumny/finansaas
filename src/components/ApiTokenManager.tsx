@@ -66,7 +66,7 @@ export const ApiTokenManager = ({ onBack }: ApiTokenManagerProps) => {
           </div>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <div className="space-y-2">
               <Label htmlFor="api-token-name">Nome do token</Label>
               <Input
@@ -90,7 +90,7 @@ export const ApiTokenManager = ({ onBack }: ApiTokenManagerProps) => {
                 <Shield className="w-4 h-4 text-primary" />
                 Token gerado. Copie agora.
               </div>
-              <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <Input value={createdToken} readOnly className="font-mono text-xs" />
                 <Button variant="outline" onClick={copyToken} className="gap-2">
                   {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
@@ -120,7 +120,7 @@ export const ApiTokenManager = ({ onBack }: ApiTokenManagerProps) => {
             <div className="space-y-3">
               {activeTokens.map((token) => (
                 <div key={token.id} className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
                     <div className="flex items-center gap-2">
                       <span className="font-medium">{token.name}</span>
                       <Badge variant="secondary">{token.token_prefix}...</Badge>

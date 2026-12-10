@@ -365,12 +365,12 @@ const Settings = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-muted/40 rounded-lg border">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 p-4 bg-muted/40 rounded-lg border">
                   <div>
                     <span className="text-xs text-muted-foreground uppercase tracking-wider block">
                       Email principal
                     </span>
-                    <span className="font-mono text-base font-medium">{user?.email}</span>
+                    <span className="font-mono text-base font-medium [overflow-wrap:anywhere]">{user?.email}</span>
                   </div>
                   <div>
                     {user?.email_verified_at ? (
@@ -379,7 +379,7 @@ const Settings = () => {
                         Email confirmado
                       </Badge>
                     ) : (
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="outline" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 flex items-center gap-1.5">
                           <AlertTriangle className="w-3.5 h-3.5" />
                           Email não confirmado
@@ -407,7 +407,7 @@ const Settings = () => {
                       </p>
                       <p className="text-muted-foreground">
                         Uma solicitação para alterar seu email para{" "}
-                        <strong className="text-foreground font-mono">{user.pending_email}</strong> está aguardando confirmação.
+                        <strong className="text-foreground font-mono [overflow-wrap:anywhere]">{user.pending_email}</strong> está aguardando confirmação.
                         Acesse a caixa de entrada do novo email e clique no link de validação.
                       </p>
                     </div>
@@ -735,7 +735,7 @@ const Settings = () => {
                             <Laptop className="w-4 h-4" />
                           </div>
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="font-medium text-sm">Sessão {sess.id}</span>
                               {sess.current && (
                                 <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 text-xs">
@@ -750,7 +750,7 @@ const Settings = () => {
                           </div>
                         </div>
 
-                        <div className="text-xs text-muted-foreground sm:text-right">
+                        <div className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere] sm:text-right">
                           <span>Expira em: {formatDate(sess.expires_at)}</span>
                         </div>
                       </div>
