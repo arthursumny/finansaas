@@ -9,6 +9,8 @@ import { createPublicApiRouter } from "./public-api.js";
 import { accountConfirmationTemplate, emailConfirmationTemplate, isEmailEnabled, passwordResetTemplate, sendEmail } from "./email.js";
 import { registerCardRoutes } from "./cards.js";
 import { registerInstallmentRoutes } from "./installments.js";
+import { registerReserveRoutes } from "./reserve.js";
+import { normalizeSubscription, registerSubscriptionRoutes, saveSubscriptionChanges } from "./subscriptions.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.DATA_DIR || `${__dirname}/../data`;
@@ -342,6 +344,17 @@ function initSchema() {
       completed_at TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS reserve_movements (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      type TEXT NOT NULL CHECK (type IN ('deposit', 'withdrawal')),
+      amount INTEGER NOT NULL CHECK (amount > 0),
+      date TEXT NOT NULL,
+      note TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_reserve_movements_user_date ON reserve_movements(user_id, date DESC);
+
     CREATE TABLE IF NOT EXISTS subscriptions (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -448,6 +461,14 @@ function initSchema() {
   db.exec("CREATE INDEX IF NOT EXISTS idx_cards_parent_card_id ON cards(parent_card_id);");
   db.exec("CREATE INDEX IF NOT EXISTS idx_cip_card_month ON card_invoice_payments(card_id, reference_month);");
   db.exec("CREATE INDEX IF NOT EXISTS idx_cip_user_id ON card_invoice_payments(user_id);");
+
+  const subscriptionColumns = db.prepare("PRAGMA table_info(subscriptions)").all().map((column) => column.name);
+  if (!subscriptionColumns.includes("card_id")) {
+    db.exec("ALTER TABLE subscriptions ADD COLUMN card_id TEXT REFERENCES cards(id) ON DELETE SET NULL");
+  }
+  if (!subscriptionColumns.includes("payment_method")) {
+    db.exec("ALTER TABLE subscriptions ADD COLUMN payment_method TEXT DEFAULT 'cash'");
+  }
 
   cleanupExpiredSessions();
 
@@ -573,7 +594,7 @@ function requireUser(req, res, next) {
 
 function requireSession(req, res, next) {
   if (req.authMode !== "session") {
-    return res.status(403).json({ error: { code: "forbidden", message: "API keys não podem usar /api/query." } });
+    return res.status(403).json({ error: { code: "forbidden", message: "Esta rota exige uma sessão de usuário." } });
   }
   next();
 }
@@ -679,9 +700,23 @@ function insertRows(table, values, options = {}, user) {
 
   const transaction = db.transaction(() => {
     for (const value of rows) {
-      const row = pickWritable(table, value, "insert");
+      let row = pickWritable(table, value, "insert");
       if (columns.has("user_id")) row.user_id = user.id;
       if (table === "profiles") row.id = user.id;
+
+      if (table === "subscriptions") row = normalizeSubscription(db, user.id, row);
+
+      if (table === "transactions" && row.is_subscription && row.subscription_id) {
+        const subscription = db.prepare("SELECT * FROM subscriptions WHERE id = ? AND user_id = ?")
+          .get(row.subscription_id, user.id);
+        if (!subscription) {
+          if (options.ignoreDuplicates) continue;
+          throw new Error("Assinatura inválida para este usuário.");
+        }
+        row.card_id = subscription.card_id;
+        row.payment_method = subscription.card_id ? "credit" : "cash";
+        for (const field of ["type", "description", "amount", "category"]) row[field] = subscription[field];
+      }
 
       if (table === "cards") {
         if (row.parent_card_id) {
@@ -711,11 +746,21 @@ function insertRows(table, values, options = {}, user) {
     }
   });
 
-  transaction();
+  transaction.immediate();
   return inserted;
 }
 
 function updateRows(table, values, filters, user) {
+  if (table === "subscriptions") {
+    const row = pickWritable(table, values, "update");
+    delete row.id;
+    delete row.user_id;
+    return db.transaction(() => {
+      const matching = selectRows(table, { filters, orders: [] }, user);
+      return saveSubscriptionChanges(db, user.id, matching, row, quoteIdentifier).map(hydrateRow);
+    }).immediate();
+  }
+
   const matching = selectRows(table, { filters, orders: [] }, user);
   if (matching.length === 0) return [];
 
@@ -1390,6 +1435,9 @@ app.post("/api/query", requireUser, requireSession, (req, res) => {
     if (table === "card_invoice_payments" && action !== "select") {
       return res.status(403).json({ error: { message: "Escrita direta em card_invoice_payments não permitida." } });
     }
+    if (table === "subscriptions" && action === "delete") {
+      return res.status(403).json({ error: { message: "Use a rota de cancelamento de assinatura." } });
+    }
 
     let data;
     if (action === "select") data = selectRows(table, { filters, orders, select, limit }, req.user);
@@ -1409,6 +1457,8 @@ app.post("/api/query", requireUser, requireSession, (req, res) => {
 
 registerCardRoutes(app, { db, requireUser, requireSession });
 registerInstallmentRoutes(app, { db, requireUser, requireSession });
+registerReserveRoutes(app, { db, requireUser, requireSession });
+registerSubscriptionRoutes(app, { db, requireUser, requireSession });
 
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: { code: "not_found", message: "Rota não encontrada." } });

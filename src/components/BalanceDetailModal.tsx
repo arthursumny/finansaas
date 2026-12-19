@@ -3,8 +3,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
-import { Transaction } from '../hooks/useTransactions';
-import { format } from 'date-fns';
+import { Transaction, transactionMonth } from '../hooks/useTransactions';
+import { reserveBalanceThroughMonth, type ReserveMovement } from '../hooks/useReserve';
+import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { TrendingUp, TrendingDown, DollarSign, Calendar, Receipt } from 'lucide-react';
 
@@ -18,6 +19,10 @@ interface BalanceDetailModalProps {
   monthlyExpenses: number;
   monthlyBalance: number;
   accumulatedBalance: number;
+  paidTransactionBalance: number;
+  reserveDeduction: number;
+  reserveMovements: ReserveMovement[];
+  previousMonthBalance: number;
 }
 
 interface TransactionBreakdown {
@@ -36,7 +41,11 @@ const BalanceDetailModal: React.FC<BalanceDetailModalProps> = ({
   monthlyIncome,
   monthlyExpenses,
   monthlyBalance,
-  accumulatedBalance
+  accumulatedBalance,
+  paidTransactionBalance,
+  reserveDeduction,
+  reserveMovements,
+  previousMonthBalance,
 }) => {
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", {
@@ -49,27 +58,11 @@ const BalanceDetailModal: React.FC<BalanceDetailModalProps> = ({
     return format(new Date(date + 'T00:00:00'), "dd/MM/yyyy", { locale: ptBR });
   };
 
-  const monthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
-  const monthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
-
-  const previousMonthBalance = transactions
-    .filter(transaction => (
-      transaction.status === 'paid' &&
-      new Date(transaction.date + 'T00:00:00') < monthStart
-    ))
-    .reduce((sum, transaction) => (
-      transaction.type === 'income'
-        ? sum + transaction.amount
-        : sum - transaction.amount
-    ), 0);
-
+  const currentMonthKey = format(currentDate, 'yyyy-MM');
   const monthlyNet = monthlyIncome - monthlyExpenses;
 
   // Filtrar todas as transações lançadas no mês atual
-  const currentMonthTransactions = transactions.filter(transaction => {
-    const transactionDate = new Date(transaction.date + 'T00:00:00');
-    return transactionDate >= monthStart && transactionDate <= monthEnd;
-  });
+  const currentMonthTransactions = transactions.filter(transaction => transactionMonth(transaction) === currentMonthKey);
 
   // Calcular breakdown por categoria
   const getBreakdownByCategory = (transactions: Transaction[], transactionType: 'income' | 'expense') => {
@@ -103,8 +96,7 @@ const BalanceDetailModal: React.FC<BalanceDetailModalProps> = ({
     
     // Agrupar transações por mês/ano
     const transactionsByMonth = allPaidTransactions.reduce((acc, transaction) => {
-      const transactionDate = new Date(transaction.date + 'T00:00:00');
-      const monthKey = format(transactionDate, "yyyy-MM");
+      const monthKey = transactionMonth(transaction);
       
       if (!acc[monthKey]) {
         acc[monthKey] = { income: 0, expenses: 0, transactions: [] };
@@ -122,25 +114,27 @@ const BalanceDetailModal: React.FC<BalanceDetailModalProps> = ({
     }, {} as Record<string, { income: number; expenses: number; transactions: Transaction[] }>);
     
     // Ordenar meses e calcular saldo atual progressivo
-    const sortedMonths = Object.keys(transactionsByMonth).sort();
-    const currentMonthKey = format(currentDate, "yyyy-MM");
+    const sortedMonths = [...new Set([
+      ...Object.keys(transactionsByMonth),
+      ...reserveMovements.map(movement => movement.date.slice(0, 7)),
+    ])].sort();
     let accumulatedBalance = 0;
     
     return sortedMonths.filter(monthKey => monthKey <= currentMonthKey).map(monthKey => {
-      const monthData = transactionsByMonth[monthKey];
+      const monthData = transactionsByMonth[monthKey] ?? { income: 0, expenses: 0 };
       const monthBalance = monthData.income - monthData.expenses;
       accumulatedBalance += monthBalance;
       
       return {
         month: monthKey,
-        monthName: format(new Date(monthKey + '-01'), "MMMM 'de' yyyy", { locale: ptBR }),
+        monthName: format(parseISO(monthKey + '-01'), "MMMM 'de' yyyy", { locale: ptBR }),
         income: monthData.income,
         expenses: monthData.expenses,
         balance: monthBalance,
-        accumulatedBalance: accumulatedBalance,
+        accumulatedBalance: accumulatedBalance - reserveBalanceThroughMonth(reserveMovements, monthKey),
         isCurrentMonth: monthKey === currentMonthKey
       };
-    }).filter(month => month.accumulatedBalance !== 0 || month.isCurrentMonth);
+    });
   };
 
   const monthlyHistory = getMonthlyHistory();
@@ -190,6 +184,22 @@ const BalanceDetailModal: React.FC<BalanceDetailModalProps> = ({
                   </div>
                 </div>
               </div>
+              {type === 'accumulated' ? (
+                <dl className="space-y-2 text-sm">
+                  <div className="flex justify-between gap-4">
+                    <dt>Saldo de lançamentos pagos até o mês</dt>
+                    <dd className="shrink-0 font-semibold">{formatCurrency(paidTransactionBalance)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt>Dedução da reserva de emergência até o mês</dt>
+                    <dd className="shrink-0 font-semibold">{formatCurrency(reserveDeduction === 0 ? 0 : -reserveDeduction)}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Aportes e resgates da reserva de emergência são transferências entre saldos e ficam fora das receitas e despesas.
+                </p>
+              )}
             </CardContent>
           </Card>
 
@@ -366,7 +376,7 @@ const BalanceDetailModal: React.FC<BalanceDetailModalProps> = ({
                             </div>
                           </div>
                           <div>
-                            <div className="text-muted-foreground">Acumulado</div>
+                            <div className="text-muted-foreground">Saldo livre acumulado</div>
                             <div className={`font-semibold ${month.accumulatedBalance >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                               {formatCurrency(month.accumulatedBalance)}
                             </div>

@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
+import { apiFetch, supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { useToast } from './use-toast';
 import { addMonths, endOfMonth, format, startOfMonth } from 'date-fns';
 import { CARDS_QUERY_KEY } from './useCards';
+import { TRANSACTIONS_QUERY_KEY } from './useTransactions';
 
 export interface Subscription {
   id: string;
@@ -14,6 +15,8 @@ export interface Subscription {
   category: string;
   status: 'paid' | 'pending';
   charge_day: number;
+  card_id: string | null;
+  payment_method: 'cash' | 'credit';
   is_active: boolean;
   start_date: string;
   user_id: string;
@@ -29,6 +32,7 @@ export interface SubscriptionFormData {
   category: string;
   status: 'paid' | 'pending';
   charge_day: number;
+  card_id?: string | null;
   is_active?: boolean;
   tag_ids?: string[];
 }
@@ -39,6 +43,11 @@ export const useSubscriptions = () => {
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
   const { toast } = useToast();
+
+  const invalidateOccurrences = useCallback(() => Promise.all([
+    queryClient.invalidateQueries({ queryKey: TRANSACTIONS_QUERY_KEY }),
+    queryClient.invalidateQueries({ queryKey: CARDS_QUERY_KEY }),
+  ]), [queryClient]);
 
   const fetchSubscriptions = async () => {
     if (!user) return;
@@ -176,6 +185,7 @@ export const useSubscriptions = () => {
         title: 'Assinatura atualizada',
         description: 'Assinatura mensal atualizada com sucesso!'
       });
+      await invalidateOccurrences();
 
       return updated as Subscription;
     } catch (error: any) {
@@ -189,36 +199,29 @@ export const useSubscriptions = () => {
   };
 
   const deleteSubscription = async (id: string) => {
-    if (!user) return;
+    if (!user) return false;
 
     try {
-      const { error: transactionsError } = await supabase
-        .from('transactions')
-        .delete()
-        .gte('date', format(new Date(), 'yyyy-MM-dd'))
-        .match({ user_id: user.id, subscription_id: id });
-
-      if (transactionsError) throw transactionsError;
-
-      const { error } = await supabase
-        .from('subscriptions')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', user.id);
-
-      if (error) throw error;
+      const { removed_occurrences } = await apiFetch<{ removed_occurrences: number }>(
+        `/subscriptions/${encodeURIComponent(id)}/cancel`, { method: 'POST' }
+      );
 
       setSubscriptions(prev => prev.filter(sub => sub.id !== id));
+      await invalidateOccurrences();
       toast({
-        title: 'Assinatura excluída',
-        description: 'Cobranças futuras removidas; histórico mantido.',
+        title: 'Assinatura cancelada',
+        description: removed_occurrences === 1
+          ? 'Uma cobrança futura pendente foi removida.'
+          : `${removed_occurrences} cobranças futuras pendentes foram removidas.`,
       });
+      return true;
     } catch (error: any) {
       toast({
-        title: 'Erro ao excluir assinatura',
+        title: 'Erro ao cancelar assinatura',
         description: error.message,
         variant: 'destructive',
       });
+      return false;
     }
   };
 
@@ -259,7 +262,7 @@ export const useSubscriptions = () => {
     }
 
     const existingKeys = new Set(
-      (existing || []).map((item: any) => `${item.subscription_id}_${item.date}`)
+      (existing || []).map((item: any) => `${item.subscription_id}_${item.date.slice(0, 7)}`)
     );
 
     const inserts: any[] = [];
@@ -274,18 +277,11 @@ export const useSubscriptions = () => {
         const day = Math.min(Math.max(sub.charge_day, 1), lastDay);
         const occurrenceDate = new Date(targetMonth.getFullYear(), targetMonth.getMonth(), day);
         const occurrenceDateStr = format(occurrenceDate, 'yyyy-MM-dd');
+        const occurrenceMonth = occurrenceDateStr.slice(0, 7);
 
-        if (sub.start_date) {
-          const startDate = new Date(sub.start_date);
-          const sameMonth =
-            startDate.getFullYear() === occurrenceDate.getFullYear() &&
-            startDate.getMonth() === occurrenceDate.getMonth();
-          if (startDate > occurrenceDate && !sameMonth) {
-            continue;
-          }
-        }
+        if (sub.start_date && occurrenceMonth < sub.start_date.slice(0, 7)) continue;
 
-        const key = `${sub.id}_${occurrenceDateStr}`;
+        const key = `${sub.id}_${occurrenceMonth}`;
         if (existingKeys.has(key)) {
           continue;
         }
@@ -295,6 +291,7 @@ export const useSubscriptions = () => {
         const isFutureMonth =
           occYear > currentYear || (occYear === currentYear && occMonth > currentMonth);
         const status = isFutureMonth ? 'pending' : sub.status;
+        const cardId = sub.type === 'expense' ? sub.card_id ?? null : null;
 
         inserts.push({
           user_id: user.id,
@@ -307,6 +304,8 @@ export const useSubscriptions = () => {
           is_recurring: false,
           is_subscription: true,
           subscription_id: sub.id,
+          card_id: cardId,
+          payment_method: cardId ? 'credit' : 'cash',
         });
       }
     }
@@ -360,13 +359,10 @@ export const useSubscriptions = () => {
       }
     }
 
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['transactions'] }),
-      queryClient.invalidateQueries({ queryKey: CARDS_QUERY_KEY }),
-    ]);
+    await invalidateOccurrences();
 
-    return inserts.length;
-  }, [subscriptions, user, queryClient]);
+    return createdTransactions?.length ?? 0;
+  }, [subscriptions, user, invalidateOccurrences]);
 
   useEffect(() => {
     if (user) {

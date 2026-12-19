@@ -59,6 +59,8 @@ import ExportModal from "@/components/ExportModal";
 import RecurringUpdateModal from "@/components/RecurringUpdateModal";
 import { ImportModal } from "@/components/ImportModal";
 import BalanceDetailModal from "@/components/BalanceDetailModal";
+import { EmergencyReserveCard } from "@/components/EmergencyReserveCard";
+import { reserveBalanceThroughMonth, useReserve } from "@/hooks/useReserve";
 
 type TransactionFormData = Omit<Transaction, 'id' | 'user_id' | 'created_at' | 'updated_at' | 'tags'> & {
   tag_ids?: string[];
@@ -80,7 +82,8 @@ const Dashboard = () => {
   const [showSubscriptionManager, setShowSubscriptionManager] = useState(false);
   const [showApiTokenManager, setShowApiTokenManager] = useState(false);
   const [showCardManager, setShowCardManager] = useState(false);
-  const { summary: cardSummaries } = useCards(format(currentDate, 'yyyy-MM'));
+  const { cards, summary: cardSummaries } = useCards(format(currentDate, 'yyyy-MM'));
+  const reserve = useReserve();
   const activeCardSummaries = useMemo(() => {
     return cardSummaries.filter(c => c.is_active !== false);
   }, [cardSummaries]);
@@ -171,10 +174,6 @@ const Dashboard = () => {
     return res;
   };
 
-  const handleDeleteSubscription = async (id: string) => {
-    await deleteSubscription(id);
-    await refetch();
-  };
   const { goals, loading: goalsLoading } = useGoals();
   
   // Hook para filtros avançados
@@ -400,7 +399,10 @@ const Dashboard = () => {
       ), 0);
   };
 
-  const accumulatedBalance = calculateCurrentBalance();
+  const reserveMovements = reserve.data?.movements ?? [];
+  const reserveDeduction = reserveBalanceThroughMonth(reserveMovements, displayedMonth);
+  const paidTransactionBalance = calculateCurrentBalance();
+  const accumulatedBalance = Math.round((paidTransactionBalance - reserveDeduction) * 100) / 100;
 
   const navigateMonth = (direction: "prev" | "next") => {
     setCurrentDate(prev => 
@@ -893,6 +895,7 @@ const Dashboard = () => {
                   variant="ghost"
                   size="sm"
                   onClick={() => setBalanceDetailModal({ isOpen: true, type: 'accumulated' })}
+                  disabled={!reserve.data}
                   className="h-6 w-6 p-0 hover:bg-muted/50"
                   title="Ver detalhes do cálculo"
                 >
@@ -905,7 +908,7 @@ const Dashboard = () => {
             </CardHeader>
             <CardContent className="px-3 sm:px-6 pb-3 sm:pb-6">
               <div className="whitespace-nowrap text-base sm:text-2xl font-semibold text-primary">
-                {formatCurrency(accumulatedBalance)}
+                {reserve.data ? formatCurrency(accumulatedBalance) : '—'}
               </div>
             </CardContent>
           </Card>
@@ -982,6 +985,8 @@ const Dashboard = () => {
             </Card>
           )}
         </div>
+
+        <EmergencyReserveCard reserve={reserve} />
 
         {/* Resumo das Metas */}
         {!showCategoryManager && !showBudgetManager && !showGoalManager && goals && goals.filter(goal => goal.status === 'active').length > 0 && (
@@ -1259,9 +1264,10 @@ const Dashboard = () => {
               onBack={() => setShowSubscriptionManager(false)}
               subscriptions={subscriptions}
               loading={subscriptionsLoading}
+              cards={cards}
               addSubscription={handleAddSubscription}
               updateSubscription={handleUpdateSubscription}
-              deleteSubscription={handleDeleteSubscription}
+              deleteSubscription={deleteSubscription}
             />
           </div>
         </div>
@@ -1304,6 +1310,10 @@ const Dashboard = () => {
         monthlyExpenses={monthlyExpenses}
         monthlyBalance={monthlyBalance}
         accumulatedBalance={accumulatedBalance}
+        paidTransactionBalance={paidTransactionBalance}
+        reserveDeduction={reserveDeduction}
+        reserveMovements={reserveMovements}
+        previousMonthBalance={isFutureMonth ? 0 : previousMonthBalance}
       />
     </div>
   );

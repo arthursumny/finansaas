@@ -14,21 +14,24 @@ import {
 } from '@/components/ui/alert-dialog';
 import { CreditCard, Plus, Edit, Trash2, ArrowLeft } from 'lucide-react';
 import { Subscription, SubscriptionFormData } from '@/hooks/useSubscriptions';
+import type { Card as PaymentCard } from '@/hooks/useCards';
 import { SubscriptionEditModal } from './SubscriptionEditModal';
 
 interface SubscriptionManagerProps {
   onBack?: () => void;
   subscriptions: Subscription[];
   loading: boolean;
+  cards: PaymentCard[];
   addSubscription: (data: SubscriptionFormData) => Promise<Subscription | undefined>;
   updateSubscription: (id: string, data: SubscriptionFormData) => Promise<Subscription | undefined>;
-  deleteSubscription: (id: string) => Promise<void>;
+  deleteSubscription: (id: string) => Promise<boolean>;
 }
 
 export const SubscriptionManager = ({
   onBack,
   subscriptions,
   loading,
+  cards,
   addSubscription,
   updateSubscription,
   deleteSubscription,
@@ -44,6 +47,7 @@ export const SubscriptionManager = ({
     isOpen: boolean;
     subscription?: Subscription | null;
   }>({ isOpen: false, subscription: null });
+  const [isCancelling, setIsCancelling] = useState(false);
 
   const handleCreateSubscription = () => {
     setEditModal({ isOpen: true, subscription: null, isEditing: false });
@@ -67,9 +71,14 @@ export const SubscriptionManager = ({
   };
 
   const handleDeleteSubscription = async () => {
-    if (deleteDialog.subscription) {
-      await deleteSubscription(deleteDialog.subscription.id);
-      setDeleteDialog({ isOpen: false, subscription: null });
+    if (!deleteDialog.subscription || isCancelling) return;
+    setIsCancelling(true);
+    try {
+      if (await deleteSubscription(deleteDialog.subscription.id)) {
+        setDeleteDialog({ isOpen: false, subscription: null });
+      }
+    } finally {
+      setIsCancelling(false);
     }
   };
 
@@ -162,7 +171,8 @@ export const SubscriptionManager = ({
                       size="sm"
                       onClick={() => confirmDeleteSubscription(subscription)}
                       className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
-                      title="Excluir assinatura"
+                      title="Cancelar assinatura"
+                      aria-label="Cancelar assinatura"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -178,7 +188,10 @@ export const SubscriptionManager = ({
                   <span className="text-muted-foreground">Dia de cobranca</span>
                   <span className="font-semibold">{subscription.charge_day}</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline">
+                    {subscription.card_id ? cards.find(card => card.id === subscription.card_id)?.name ?? 'Cartão' : 'Dinheiro'}
+                  </Badge>
                   <Badge variant={subscription.status === 'paid' ? 'default' : 'secondary'}>
                     {subscription.status === 'paid'
                       ? (subscription.type === 'income' ? 'Recebido' : 'Pago')
@@ -226,27 +239,32 @@ export const SubscriptionManager = ({
         onSubmit={handleSubmitSubscription}
         subscription={editModal.subscription}
         isEditing={editModal.isEditing}
+        cards={cards}
       />
 
       <AlertDialog
         open={deleteDialog.isOpen}
-        onOpenChange={(open) => !open && setDeleteDialog({ isOpen: false, subscription: null })}
+        onOpenChange={(open) => !open && !isCancelling && setDeleteDialog({ isOpen: false, subscription: null })}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Excluir Assinatura</AlertDialogTitle>
+            <AlertDialogTitle>Cancelar assinatura</AlertDialogTitle>
             <AlertDialogDescription>
-              Tem certeza que deseja excluir a assinatura "{deleteDialog.subscription?.description}"?
-              Esta acao nao pode ser desfeita.
+              Deseja cancelar a assinatura "{deleteDialog.subscription?.description}"?
+              Cobranças futuras pendentes serão removidas. Lançamentos já pagos e meses anteriores serão mantidos.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogCancel disabled={isCancelling}>Voltar</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDeleteSubscription}
+              disabled={isCancelling}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleDeleteSubscription();
+              }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Excluir
+              {isCancelling ? 'Cancelando…' : 'Cancelar assinatura'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

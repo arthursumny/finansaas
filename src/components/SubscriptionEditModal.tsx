@@ -18,6 +18,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Plus, X } from 'lucide-react';
 import { useCategories } from '@/hooks/useCategories';
+import { Card } from '@/hooks/useCards';
 import { useTags, TagFormData } from '@/hooks/useTags';
 import { Subscription, SubscriptionFormData } from '@/hooks/useSubscriptions';
 import { TagEditModal } from './TagEditModal';
@@ -28,6 +29,7 @@ interface SubscriptionEditModalProps {
   onSubmit: (data: SubscriptionFormData) => Promise<void>;
   subscription?: Subscription | null;
   isEditing?: boolean;
+  cards: Card[];
 }
 
 export const SubscriptionEditModal = ({
@@ -36,6 +38,7 @@ export const SubscriptionEditModal = ({
   onSubmit,
   subscription,
   isEditing = false,
+  cards,
 }: SubscriptionEditModalProps) => {
   const { getCategoryNamesByType } = useCategories();
   const { tags, addTag } = useTags();
@@ -63,6 +66,7 @@ export const SubscriptionEditModal = ({
         category: subscription.category,
         status: subscription.status,
         charge_day: subscription.charge_day,
+        card_id: subscription.card_id,
         is_active: subscription.is_active,
         tag_ids: subscription.tags?.map(tag => tag.id) || [],
       });
@@ -161,10 +165,13 @@ export const SubscriptionEditModal = ({
     try {
       await onSubmit({
         ...formData,
+        card_id: formData.type === 'expense' ? formData.card_id ?? null : null,
         amount,
         tag_ids: selectedTagIds,
       });
       onClose();
+    } catch {
+      // O hook exibe o erro e o formulário permanece aberto.
     } finally {
       setIsSubmitting(false);
     }
@@ -172,7 +179,7 @@ export const SubscriptionEditModal = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {isEditing ? 'Editar Assinatura Mensal' : 'Nova Assinatura Mensal'}
@@ -186,7 +193,7 @@ export const SubscriptionEditModal = ({
               <Button
                 type="button"
                 variant={formData.type === 'income' ? 'income' : 'outline'}
-                onClick={() => setFormData(prev => ({ ...prev, type: 'income', category: '' }))}
+                onClick={() => setFormData(prev => ({ ...prev, type: 'income', category: '', card_id: null }))}
                 className="w-full h-11 font-medium"
               >
                 Receita
@@ -229,6 +236,27 @@ export const SubscriptionEditModal = ({
                 {getCategoryNamesByType(formData.type).map((category) => (
                   <SelectItem key={category} value={category}>
                     {category}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-3">
+            <Label htmlFor="subscription-payment">Forma de pagamento</Label>
+            <Select
+              value={formData.card_id ?? 'cash'}
+              onValueChange={(value) => setFormData(prev => ({ ...prev, card_id: value === 'cash' ? null : value }))}
+              disabled={isSubmitting || formData.type === 'income'}
+            >
+              <SelectTrigger id="subscription-payment" className="h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="cash">Dinheiro</SelectItem>
+                {cards.filter(card => card.is_active || card.id === formData.card_id).map(card => (
+                  <SelectItem key={card.id} value={card.id} disabled={!card.is_active}>
+                    {card.name}{card.is_active ? '' : ' (inativo)'}
                   </SelectItem>
                 ))}
               </SelectContent>

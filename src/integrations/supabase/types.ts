@@ -218,12 +218,14 @@ export type Database = {
       subscriptions: {
         Row: {
           amount: number
+          card_id: string | null
           category: string
           charge_day: number
           created_at: string | null
           description: string
           id: string
           is_active: boolean
+          payment_method: string | null
           start_date: string
           status: string
           type: string
@@ -232,12 +234,14 @@ export type Database = {
         }
         Insert: {
           amount: number
+          card_id?: string | null
           category: string
           charge_day: number
           created_at?: string | null
           description: string
           id?: string
           is_active?: boolean
+          payment_method?: string | null
           start_date?: string
           status: string
           type: string
@@ -246,12 +250,14 @@ export type Database = {
         }
         Update: {
           amount?: number
+          card_id?: string | null
           category?: string
           charge_day?: number
           created_at?: string | null
           description?: string
           id?: string
           is_active?: boolean
+          payment_method?: string | null
           start_date?: string
           status?: string
           type?: string
