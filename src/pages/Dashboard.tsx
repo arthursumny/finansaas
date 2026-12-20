@@ -13,7 +13,11 @@ import {
   ChevronRight,
   LogOut,
   Settings,
-  ArrowLeft,
+  ChevronDown,
+  Ellipsis,
+  PiggyBank,
+  Repeat,
+  Wallet,
   BarChart3,
   Download,
   Target,
@@ -25,6 +29,9 @@ import {
   KeyRound,
   AlertTriangle
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { BUDGETS_QUERY_KEY } from "@/hooks/useBudgets";
+import { formatCurrency } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
@@ -59,8 +66,10 @@ import ExportModal from "@/components/ExportModal";
 import RecurringUpdateModal from "@/components/RecurringUpdateModal";
 import { ImportModal } from "@/components/ImportModal";
 import BalanceDetailModal from "@/components/BalanceDetailModal";
-import { EmergencyReserveCard } from "@/components/EmergencyReserveCard";
-import { reserveBalanceThroughMonth, useReserve } from "@/hooks/useReserve";
+import { SavingsCard } from "@/components/SavingsCard";
+import { DashboardBudgetsCard } from "@/components/DashboardBudgetsCard";
+import { useReserve } from "@/hooks/useReserve";
+import { savingsBalanceThroughMonth, freeBalance } from "@/lib/savings";
 
 type TransactionFormData = Omit<Transaction, 'id' | 'user_id' | 'created_at' | 'updated_at' | 'tags'> & {
   tag_ids?: string[];
@@ -78,6 +87,8 @@ const Dashboard = () => {
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [showBudgetManager, setShowBudgetManager] = useState(false);
   const [showGoalManager, setShowGoalManager] = useState(false);
+  const [createGoalOnOpen, setCreateGoalOnOpen] = useState(false);
+  const [createBudgetOnOpen, setCreateBudgetOnOpen] = useState(false);
   const [showTagManager, setShowTagManager] = useState(false);
   const [showSubscriptionManager, setShowSubscriptionManager] = useState(false);
   const [showApiTokenManager, setShowApiTokenManager] = useState(false);
@@ -155,7 +166,7 @@ const Dashboard = () => {
       setIsResendingEmail(false);
     }
   };
-  const { transactions, loading, addTransaction, addInstallments, updateTransaction, deleteTransaction, deleteMultipleTransactions, deleteInstallmentGroup, updateInstallmentGroup, deleteAllRecurringTransactions, updateAllRecurringTransactions, refetch } = useTransactions();
+  const { transactions, loading, dataUpdatedAt, isError: transactionsError, addTransaction, addInstallments, updateTransaction, deleteTransaction, deleteMultipleTransactions, deleteInstallmentGroup, updateInstallmentGroup, deleteAllRecurringTransactions, updateAllRecurringTransactions, refetch } = useTransactions();
   const { subscriptions, loading: subscriptionsLoading, addSubscription, updateSubscription, deleteSubscription, ensureMonthlyTransactions, refetch: refetchSubscriptions } = useSubscriptions();
 
   const handleAddSubscription = async (data: SubscriptionFormData) => {
@@ -174,7 +185,13 @@ const Dashboard = () => {
     return res;
   };
 
-  const { goals, loading: goalsLoading } = useGoals();
+  const goals = useGoals();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (dataUpdatedAt && user?.id) {
+      void queryClient.invalidateQueries({ queryKey: [...BUDGETS_QUERY_KEY, user.id] });
+    }
+  }, [dataUpdatedAt, queryClient, user?.id]);
   
   // Hook para filtros avançados
   const {
@@ -400,9 +417,13 @@ const Dashboard = () => {
   };
 
   const reserveMovements = reserve.data?.movements ?? [];
-  const reserveDeduction = reserveBalanceThroughMonth(reserveMovements, displayedMonth);
+  const goalMovements = goals.data?.movements ?? [];
+  const reserveDeduction = savingsBalanceThroughMonth(reserveMovements, displayedMonth);
+  const goalDeduction = savingsBalanceThroughMonth(goalMovements, displayedMonth);
+  const balanceReady = !!(reserve.data && goals.data && !loading && !transactionsError);
+  const balanceError = transactionsError || (!reserve.data && reserve.isError) || (!goals.data && goals.isError);
   const paidTransactionBalance = calculateCurrentBalance();
-  const accumulatedBalance = Math.round((paidTransactionBalance - reserveDeduction) * 100) / 100;
+  const accumulatedBalance = freeBalance(paidTransactionBalance, reserveDeduction, goalDeduction);
 
   const navigateMonth = (direction: "prev" | "next") => {
     setCurrentDate(prev => 
@@ -422,12 +443,37 @@ const Dashboard = () => {
     syncSubscriptions();
   }, [subscriptions, currentDate, ensureMonthlyTransactions, refetch]);
 
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL"
-    }).format(value);
+  const openGoals = (create = false) => {
+    setCreateGoalOnOpen(create);
+    setShowGoalManager(true);
   };
+
+  const openBudgets = (create = false) => {
+    setCreateBudgetOnOpen(create);
+    setShowBudgetManager(true);
+  };
+
+  const mainActions = [
+    { label: 'Gráficos', icon: BarChart3, run: () => setShowCharts((value) => !value) },
+    { label: 'Metas', icon: Target, run: () => openGoals() },
+    { label: 'Orçamentos', icon: PiggyBank, run: () => openBudgets() },
+    { label: 'Assinaturas', icon: Repeat, run: () => setShowSubscriptionManager(true) },
+    { label: 'Cartões', icon: CreditCard, run: () => setShowCardManager(true) },
+  ];
+  const moreActions = [
+    { label: 'Importar', icon: Upload, run: () => setShowImportModal(true) },
+    { label: 'Exportar', icon: Download, run: () => setShowExportModal(true) },
+    { label: 'Categorias', icon: Settings, run: () => setShowCategoryManager(true) },
+    { label: 'Tags', icon: Tag, run: () => setShowTagManager(true) },
+    { label: 'API', icon: KeyRound, run: () => setShowApiTokenManager(true) },
+    { label: 'Configurações', icon: Settings, run: () => navigate('/settings') },
+  ];
+  const summaries = [
+    { label: 'Receitas', icon: TrendingUp, value: monthlyIncome, color: 'text-primary', type: null },
+    { label: 'Despesas', icon: TrendingDown, value: monthlyExpenses, color: 'text-destructive', type: null },
+    { label: 'Balanço do Mês', icon: DollarSign, value: monthlyBalance, color: monthlyBalance >= 0 ? 'text-primary' : 'text-destructive', type: 'monthly' },
+    { label: 'Saldo Atual', icon: Wallet, value: accumulatedBalance, color: accumulatedBalance >= 0 ? 'text-primary' : 'text-destructive', type: 'accumulated' },
+  ] as const;
 
   return (
     <div className="min-h-screen bg-background">
@@ -450,485 +496,106 @@ const Dashboard = () => {
           </div>
         </div>
       )}
-      {/* Header */}
-      <div className="bg-card border-b border-secondary/20">
-        <div className="container mx-auto px-3 sm:px-6 py-3 sm:py-6">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-              {(showCategoryManager || showBudgetManager || showGoalManager || showTagManager || showSubscriptionManager || showApiTokenManager || showCardManager) && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setShowCategoryManager(false);
-                    setShowBudgetManager(false);
-                    setShowGoalManager(false);
-                    setShowTagManager(false);
-                    setShowSubscriptionManager(false);
-                    setShowApiTokenManager(false);
-                    setShowCardManager(false);
-                  }}
-                  className="h-9"
-                >
-                  <ArrowLeft className="w-4 h-4 sm:mr-2" />
-                  <span className="hidden sm:inline">Voltar</span>
+      <header className="border-b bg-card">
+        <div className="container mx-auto flex items-center justify-between gap-2 px-3 py-3 sm:px-6">
+          <img src={actualTheme === 'dark' ? '/logo_branca.png' : '/logo_preta.png'} alt="FinanSaaS" className="h-9 w-auto sm:h-10" />
+          <div className="flex shrink-0 items-center gap-1.5">
+            <nav aria-label="Navegação principal" className="hidden items-center gap-1 lg:flex">
+              {mainActions.map(({ label, icon: Icon, run }) => (
+                <Button key={label} size="sm" variant={label === 'Gráficos' && showCharts ? 'default' : 'ghost'}
+                  aria-pressed={label === 'Gráficos' ? showCharts : undefined} onClick={run} className="gap-1.5 px-2.5">
+                  <Icon className="size-4" />{label}
                 </Button>
-              )}
-              {showCategoryManager ? (
-                <>
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary rounded-2xl flex items-center justify-center">
-                    <Settings className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-                  </div>
-                  <div>
-                    <h1 className="text-xl sm:text-2xl font-semibold text-foreground">
-                      Categorias
-                    </h1>
-                    <p className="text-xs sm:text-sm text-secondary hidden sm:block">
-                      Gerenciar Categorias
-                    </p>
-                  </div>
-                </>
-              ) : showBudgetManager ? (
-                <>
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary rounded-2xl flex items-center justify-center">
-                    <Target className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-                  </div>
-                  <div>
-                    <h1 className="text-xl sm:text-2xl font-semibold text-foreground">
-                      Orçamentos
-                    </h1>
-                    <p className="text-xs sm:text-sm text-secondary hidden sm:block">
-                      Gerenciar Orçamentos por Categoria
-                    </p>
-                  </div>
-                </>
-              ) : showGoalManager ? (
-                <>
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary rounded-2xl flex items-center justify-center">
-                    <Target className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-                  </div>
-                  <div>
-                    <h1 className="text-xl sm:text-2xl font-semibold text-foreground">
-                      Metas de Economia
-                    </h1>
-                    <p className="text-xs sm:text-sm text-secondary hidden sm:block">
-                      Gerenciar Metas de Economia
-                    </p>
-                  </div>
-                </>
-              ) : showTagManager ? (
-                <>
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary rounded-2xl flex items-center justify-center">
-                    <Tag className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-                  </div>
-                  <div>
-                    <h1 className="text-xl sm:text-2xl font-semibold text-foreground">
-                      Tags
-                    </h1>
-                    <p className="text-xs sm:text-sm text-secondary hidden sm:block">
-                      Gerenciar Tags de Transações
-                    </p>
-                  </div>
-                </>
-              ) : showSubscriptionManager ? (
-                <>
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary rounded-2xl flex items-center justify-center">
-                    <CreditCard className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-                  </div>
-                  <div>
-                    <h1 className="text-xl sm:text-2xl font-semibold text-foreground">
-                      Assinaturas Mensais
-                    </h1>
-                    <p className="text-xs sm:text-sm text-secondary hidden sm:block">
-                      Gerenciar Assinaturas Mensais
-                    </p>
-                  </div>
-                </>
-              ) : showApiTokenManager ? (
-                <>
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary rounded-2xl flex items-center justify-center">
-                    <KeyRound className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-                  </div>
-                  <div>
-                    <h1 className="text-xl sm:text-2xl font-semibold text-foreground">
-                      API
-                    </h1>
-                    <p className="text-xs sm:text-sm text-secondary hidden sm:block">
-                      Tokens para agentes e automacoes
-                    </p>
-                  </div>
-                </>
-              ) : showCardManager ? (
-                <>
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary rounded-2xl flex items-center justify-center">
-                    <CreditCard className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-                  </div>
-                  <div>
-                    <h1 className="text-xl sm:text-2xl font-semibold text-foreground">
-                      Cartões de Crédito
-                    </h1>
-                    <p className="text-xs sm:text-sm text-secondary hidden sm:block">
-                      Gerenciar Cartões e Faturas
-                    </p>
-                  </div>
-                </>
-              ) : (
-                <img 
-                  src={actualTheme === 'dark' ? '/logo_branca.png' : '/logo_preta.png'} 
-                  alt="FinanSaaS Logo" 
-                  className="h-10 sm:h-12 w-auto"
-                />
-              )}
-            </div>
-            <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
-              {/* Menu hambúrguer para celulares e tablets */}
-              <div className="shrink-0 xl:hidden">
-                {!showCategoryManager && !showBudgetManager && !showGoalManager && !showTagManager && !showSubscriptionManager && !showApiTokenManager && !showCardManager && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-10 w-10 px-2 border-secondary/30 text-secondary hover:bg-card hover:border-secondary"
-                        title="Menu"
-                      >
-                        <Menu className="w-4 h-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-52 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto [&_[role=menuitem]]:min-h-10">
-                      <DropdownMenuItem onClick={() => setShowCharts(!showCharts)}>
-                        <BarChart3 className="w-4 h-4 mr-2" />
-                        {showCharts ? "Ocultar Gráficos" : "Mostrar Gráficos"}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setShowImportModal(true)}>
-                        <Upload className="w-4 h-4 mr-2" />
-                        Importar
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setShowExportModal(true)}>
-                        <Download className="w-4 h-4 mr-2" />
-                        Exportar Dados
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => setShowGoalManager(true)}>
-                        <Target className="w-4 h-4 mr-2" />
-                        Gerenciar Metas
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setShowBudgetManager(true)}>
-                        <Target className="w-4 h-4 mr-2" />
-                        Gerenciar Orçamentos
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setShowCategoryManager(true)}>
-                        <Settings className="w-4 h-4 mr-2" />
-                        Gerenciar Categorias
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setShowTagManager(true)}>
-                        <Tag className="w-4 h-4 mr-2" />
-                        Gerenciar Tags
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setShowSubscriptionManager(true)}>
-                        <CreditCard className="w-4 h-4 mr-2" />
-                        Assinaturas Mensais
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setShowCardManager(true)}>
-                        <CreditCard className="w-4 h-4 mr-2" />
-                        Cartões de Crédito
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setShowApiTokenManager(true)}>
-                        <KeyRound className="w-4 h-4 mr-2" />
-                        Tokens da API
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => navigate("/settings")}>
-                        <Settings className="w-4 h-4 mr-2" />
-                        Configurações
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={handleLogout}>
-                        <LogOut className="w-4 h-4 mr-2" />
-                        Sair
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </div>
-
-              {/* Botões individuais para telas maiores */}
-              <div className="hidden min-w-0 flex-wrap items-center justify-end gap-2 xl:flex">
-                {!showCategoryManager && !showBudgetManager && !showGoalManager && !showTagManager && !showSubscriptionManager && !showApiTokenManager && !showCardManager && (
-                  <Button
-                    variant={showCharts ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setShowCharts(!showCharts)}
-                    className={`h-8 sm:h-9 w-8 sm:w-auto px-2 sm:px-3 ${showCharts ? 'bg-primary text-white' : 'border-secondary/30 hover:bg-card hover:border-secondary'}`}
-                    title={showCharts ? "Ocultar gráficos" : "Mostrar gráficos"}
-                  >
-                    <BarChart3 className="w-4 h-4 sm:mr-2" />
-                    <span className="hidden sm:inline">{showCharts ? "Ocultar" : "Gráficos"}</span>
-                  </Button>
-                )}
-                {!showCategoryManager && !showBudgetManager && !showGoalManager && !showTagManager && !showSubscriptionManager && !showApiTokenManager && !showCardManager && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowImportModal(true)}
-                    className="h-8 sm:h-9 w-8 sm:w-auto px-2 sm:px-3 border-secondary/30 text-secondary hover:bg-card hover:border-secondary"
-                    title="Importar extrato"
-                  >
-                    <Upload className="w-4 h-4 sm:mr-2" />
-                    <span className="hidden sm:inline">Importar</span>
-                  </Button>
-                )}
-                {!showCategoryManager && !showBudgetManager && !showGoalManager && !showTagManager && !showSubscriptionManager && !showApiTokenManager && !showCardManager && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowExportModal(true)}
-                    className="h-8 sm:h-9 w-8 sm:w-auto px-2 sm:px-3 border-secondary/30 text-secondary hover:bg-card hover:border-secondary"
-                    title="Exportar dados"
-                  >
-                    <Download className="w-4 h-4 sm:mr-2" />
-                    <span className="hidden sm:inline">Exportar</span>
-                  </Button>
-                )}
-                {!showCategoryManager && !showBudgetManager && !showGoalManager && !showTagManager && !showSubscriptionManager && !showApiTokenManager && !showCardManager && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowGoalManager(true)}
-                    className="h-8 sm:h-9 w-8 sm:w-auto px-2 sm:px-3 border-secondary/30 text-secondary hover:bg-card hover:border-secondary"
-                    title="Gerenciar metas"
-                  >
-                    <Target className="w-4 h-4 sm:mr-2" />
-                    <span className="hidden sm:inline">Metas</span>
-                  </Button>
-                )}
-                {!showCategoryManager && !showBudgetManager && !showGoalManager && !showTagManager && !showSubscriptionManager && !showApiTokenManager && !showCardManager && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowBudgetManager(true)}
-                    className="h-8 sm:h-9 w-8 sm:w-auto px-2 sm:px-3 border-secondary/30 text-secondary hover:bg-card hover:border-secondary"
-                    title="Gerenciar orçamentos"
-                  >
-                    <Target className="w-4 h-4 sm:mr-2" />
-                    <span className="hidden sm:inline">Orçamentos</span>
-                  </Button>
-                )}
-                {!showCategoryManager && !showBudgetManager && !showGoalManager && !showTagManager && !showSubscriptionManager && !showApiTokenManager && !showCardManager && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowCategoryManager(true)}
-                    className="h-8 sm:h-9 w-8 sm:w-auto px-2 sm:px-3 border-secondary/30 text-secondary hover:bg-card hover:border-secondary"
-                  >
-                    <Settings className="w-4 h-4 sm:mr-2" />
-                    <span className="hidden sm:inline">Categorias</span>
-                  </Button>
-                )}
-                {!showCategoryManager && !showBudgetManager && !showGoalManager && !showTagManager && !showSubscriptionManager && !showApiTokenManager && !showCardManager && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowTagManager(true)}
-                    className="h-8 sm:h-9 w-8 sm:w-auto px-2 sm:px-3 border-secondary/30 text-secondary hover:bg-card hover:border-secondary"
-                    title="Gerenciar tags"
-                  >
-                    <Tag className="w-4 h-4 sm:mr-2" />
-                    <span className="hidden sm:inline">Tags</span>
-                  </Button>
-                )}
-                {!showCategoryManager && !showBudgetManager && !showGoalManager && !showTagManager && !showSubscriptionManager && !showApiTokenManager && !showCardManager && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowSubscriptionManager(true)}
-                    className="h-8 sm:h-9 w-8 sm:w-auto px-2 sm:px-3 border-secondary/30 text-secondary hover:bg-card hover:border-secondary"
-                    title="Assinaturas mensais"
-                  >
-                    <CreditCard className="w-4 h-4 sm:mr-2" />
-                    <span className="hidden sm:inline">Assinaturas</span>
-                  </Button>
-                )}
-                {!showCategoryManager && !showBudgetManager && !showGoalManager && !showTagManager && !showSubscriptionManager && !showApiTokenManager && !showCardManager && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowCardManager(true)}
-                    className="h-8 sm:h-9 w-8 sm:w-auto px-2 sm:px-3 border-secondary/30 text-secondary hover:bg-card hover:border-secondary"
-                    title="Cartões de crédito"
-                  >
-                    <CreditCard className="w-4 h-4 sm:mr-2" />
-                    <span className="hidden sm:inline">Cartões</span>
-                  </Button>
-                )}
-                {!showCategoryManager && !showBudgetManager && !showGoalManager && !showTagManager && !showSubscriptionManager && !showApiTokenManager && !showCardManager && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowApiTokenManager(true)}
-                    className="h-8 sm:h-9 w-8 sm:w-auto px-2 sm:px-3 border-secondary/30 text-secondary hover:bg-card hover:border-secondary"
-                    title="Tokens da API"
-                  >
-                    <KeyRound className="w-4 h-4 sm:mr-2" />
-                    <span className="hidden sm:inline">API</span>
-                  </Button>
-                )}
-                {!showCategoryManager && !showBudgetManager && !showGoalManager && !showTagManager && !showSubscriptionManager && !showApiTokenManager && !showCardManager && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => navigate("/settings")}
-                    className="h-8 sm:h-9 w-8 sm:w-auto px-2 sm:px-3 border-secondary/30 text-secondary hover:bg-card hover:border-secondary"
-                    title="Configurações"
-                  >
-                    <Settings className="w-4 h-4 sm:mr-2" />
-                    <span className="hidden sm:inline">Configurações</span>
-                  </Button>
-                )}
-              </div>
-
-              {/* Botões sempre visíveis */}
-              <div className="h-8 shrink-0 sm:h-9">
-                <ThemeToggle />
-              </div>
-              <Button variant="outline" size="sm" onClick={handleLogout} className="h-8 shrink-0 sm:h-9 w-8 sm:w-auto px-2 sm:px-3 border-secondary/30 text-secondary hover:bg-card hover:border-secondary">
-                <LogOut className="w-4 h-4 sm:mr-2" />
-                <span className="hidden sm:inline">Sair</span>
-              </Button>
-            </div>
+              ))}
+            </nav>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" aria-label="Mais opções" className="hidden gap-1.5 lg:inline-flex">
+                  <Ellipsis className="size-4" />Mais<ChevronDown className="size-3" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                {moreActions.map(({ label, icon: Icon, run }) => (
+                  <DropdownMenuItem key={label} onSelect={run}><Icon className="mr-2 size-4" />{label}</DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="Abrir menu" className="size-9 lg:hidden"><Menu className="size-4" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-52 overflow-y-auto [&_[role=menuitem]]:min-h-9">
+                {mainActions.map(({ label, icon: Icon, run }) => (
+                  <DropdownMenuItem key={label} onSelect={run}><Icon className="mr-2 size-4" />{label === 'Gráficos' && showCharts ? 'Ocultar gráficos' : label}</DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                {moreActions.map(({ label, icon: Icon, run }) => (
+                  <DropdownMenuItem key={label} onSelect={run}><Icon className="mr-2 size-4" />{label}</DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={handleLogout}><LogOut className="mr-2 size-4" />Sair</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <ThemeToggle />
+            <Button variant="outline" size="sm" onClick={handleLogout} aria-label="Sair" className="hidden gap-1.5 lg:inline-flex">
+              <LogOut className="size-4" />Sair
+            </Button>
           </div>
         </div>
-      </div>
+      </header>
 
-      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
-        {/* Navegação do Mês */}
-        <Card className="border-0 shadow-sm bg-card">
-          <CardHeader className="pb-3 sm:pb-4 px-3 sm:px-6">
-            <div className="flex items-center justify-between">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => navigateMonth("prev")}
-                className="h-8 w-8 sm:h-9 sm:w-9 p-0 border-secondary/30 hover:bg-card hover:border-secondary"
-              >
-                <ChevronLeft className="w-3 h-3 sm:w-4 sm:h-4" />
-              </Button>
-              <div className="text-center flex-1 mx-2 sm:mx-4">
-                <CardTitle className="flex items-center justify-center gap-1 sm:gap-3 text-base sm:text-xl font-medium text-foreground">
-                  <Calendar className="w-3 h-3 sm:w-5 sm:h-5 text-primary" />
-                  <span className="text-sm sm:text-xl">{format(currentDate, "MMMM 'de' yyyy", { locale: ptBR })}</span>
-                </CardTitle>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => navigateMonth("next")}
-                className="h-8 w-8 sm:h-9 sm:w-9 p-0 border-secondary/30 hover:bg-card hover:border-secondary"
-              >
-                <ChevronRight className="w-3 h-3 sm:w-4 sm:h-4" />
-              </Button>
-            </div>
-          </CardHeader>
+      <main className="container mx-auto space-y-4 px-3 py-4 sm:space-y-5 sm:px-6 sm:py-6">
+        <Card className="flex items-center gap-1.5 p-2 sm:gap-3 sm:px-4" aria-label="Mês de referência">
+          <Button variant="ghost" size="icon" aria-label="Mês anterior" onClick={() => navigateMonth("prev")} className="size-8 shrink-0">
+            <ChevronLeft className="size-4" />
+          </Button>
+          <h1 className="flex flex-1 items-center justify-center gap-2 text-center text-sm font-semibold capitalize sm:text-base">
+            <Calendar className="hidden size-4 shrink-0 text-primary sm:block" />
+            {format(currentDate, "MMMM 'de' yyyy", { locale: ptBR })}
+          </h1>
+          <Button variant="ghost" size="icon" aria-label="Próximo mês" onClick={() => navigateMonth("next")} className="size-8 shrink-0">
+            <ChevronRight className="size-4" />
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setCurrentDate(new Date())}>Hoje</Button>
         </Card>
 
-        {/* Cards de Resumo */}
-        <div className={`grid gap-3 sm:gap-6 grid-cols-1 sm:grid-cols-2 ${activeCardSummaries.length > 0 ? 'lg:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-3 xl:grid-cols-4'}`}>
-          <Card className="border-0 shadow-sm hover:shadow-lg transition-all duration-200 bg-card">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 sm:pb-3 px-3 sm:px-6 pt-3 sm:pt-6">
-              <CardTitle className="text-xs sm:text-sm font-medium text-secondary">Receitas</CardTitle>
-              <div className="w-7 h-7 sm:w-10 sm:h-10 bg-primary/10 rounded-xl flex items-center justify-center">
-                <TrendingUp className="h-3 w-3 sm:h-5 sm:w-5 text-primary" />
-              </div>
-            </CardHeader>
-            <CardContent className="px-3 sm:px-6 pb-3 sm:pb-6">
-              <div className="whitespace-nowrap text-base sm:text-2xl font-semibold text-foreground">
-                {formatCurrency(monthlyIncome)}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-0 shadow-sm hover:shadow-lg transition-all duration-200 bg-card">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 sm:pb-3 px-3 sm:px-6 pt-3 sm:pt-6">
-              <CardTitle className="text-xs sm:text-sm font-medium text-secondary">Despesas</CardTitle>
-              <div className="w-7 h-7 sm:w-10 sm:h-10 bg-destructive/10 rounded-xl flex items-center justify-center">
-                <TrendingDown className="h-3 w-3 sm:h-5 sm:w-5 text-destructive" />
-              </div>
-            </CardHeader>
-            <CardContent className="px-3 sm:px-6 pb-3 sm:pb-6">
-              <div className="whitespace-nowrap text-base sm:text-2xl font-semibold text-foreground">
-                {formatCurrency(monthlyExpenses)}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-0 shadow-sm hover:shadow-lg transition-all duration-200 bg-card">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 sm:pb-3 px-3 sm:px-6 pt-3 sm:pt-6">
-              <CardTitle className="text-xs sm:text-sm font-medium text-secondary">
-                Balanço do Mês
-              </CardTitle>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setBalanceDetailModal({ isOpen: true, type: 'monthly' })}
-                  className="h-6 w-6 p-0 hover:bg-muted/50"
-                  title="Ver detalhes do cálculo"
-                >
-                  <Info className="h-3 w-3" />
-                </Button>
-                <div className={`w-7 h-7 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center ${monthlyBalance >= 0 ? 'bg-primary/10' : 'bg-destructive/10'}`}>
-                  <DollarSign className={`h-3 w-3 sm:h-5 sm:w-5 ${monthlyBalance >= 0 ? 'text-primary' : 'text-destructive'}`} />
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="px-3 sm:px-6 pb-3 sm:pb-6">
-              <div className={`whitespace-nowrap text-base sm:text-2xl font-semibold ${monthlyBalance >= 0 ? 'text-primary' : 'text-destructive'}`}>
-                {formatCurrency(monthlyBalance)}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-0 shadow-sm hover:shadow-lg transition-all duration-200 bg-card">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 sm:pb-3 px-3 sm:px-6 pt-3 sm:pt-6">
-              <CardTitle className="text-xs sm:text-sm font-medium text-secondary">Saldo Atual</CardTitle>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setBalanceDetailModal({ isOpen: true, type: 'accumulated' })}
-                  disabled={!reserve.data}
-                  className="h-6 w-6 p-0 hover:bg-muted/50"
-                  title="Ver detalhes do cálculo"
-                >
-                  <Info className="h-3 w-3" />
-                </Button>
-                <div className="w-7 h-7 sm:w-10 sm:h-10 bg-primary/10 rounded-xl flex items-center justify-center">
-                  <DollarSign className="h-3 w-3 sm:h-5 sm:w-5 text-primary" />
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="px-3 sm:px-6 pb-3 sm:pb-6">
-              <div className="whitespace-nowrap text-base sm:text-2xl font-semibold text-primary">
-                {reserve.data ? formatCurrency(accumulatedBalance) : '—'}
-              </div>
-            </CardContent>
-          </Card>
+        <div className={`grid grid-cols-2 items-start gap-2.5 sm:gap-4 ${activeCardSummaries.length > 0 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
+          {summaries.map(({ label, icon: Icon, value, color, type }) => (
+            <Card key={label} className="min-w-0 self-stretch">
+              <CardHeader className="flex min-h-10 flex-row items-center gap-1.5 space-y-0 px-2.5 pb-1 pt-2.5 sm:px-3.5 sm:pt-3">
+                <span className={`flex size-6 shrink-0 items-center justify-center rounded-md bg-muted ${color}`}>
+                  <Icon className="size-3.5" />
+                </span>
+                <CardTitle className="flex-1 text-xs font-medium leading-tight text-muted-foreground min-[375px]:whitespace-nowrap sm:text-sm">{label}</CardTitle>
+                {type && (
+                  <Button variant="ghost" size="icon" className="size-6 shrink-0" aria-label={`Ver detalhes de ${label}`}
+                    disabled={type === 'accumulated' && !balanceReady}
+                    onClick={() => setBalanceDetailModal({ isOpen: true, type })}><Info className="size-3.5" /></Button>
+                )}
+              </CardHeader>
+              <CardContent className="space-y-0.5 px-2.5 pb-2.5 sm:px-3.5 sm:pb-3">
+                <p className="break-words text-base font-semibold leading-tight tabular-nums sm:text-xl" aria-live={type === 'accumulated' ? 'polite' : undefined}>
+                  {type === 'accumulated' && !balanceReady ? '—' : formatCurrency(value)}
+                </p>
+                <p className="min-h-4 text-xs text-muted-foreground">
+                  {type === 'accumulated' && (balanceReady ? 'Livre' : balanceError ? 'Indisponível' : 'Carregando…')}
+                </p>
+              </CardContent>
+            </Card>
+          ))}
 
           {activeCardSummaries.length > 0 && (
-            <Card
-              onClick={() => setShowCardManager(true)}
-              className="border-0 shadow-sm hover:shadow-lg transition-all duration-200 bg-card cursor-pointer group"
-            >
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 sm:pb-3 px-3 sm:px-6 pt-3 sm:pt-6">
-                <CardTitle className="text-xs sm:text-sm font-medium text-secondary group-hover:text-primary transition-colors">
+            <Card className="col-span-2 min-w-0 self-stretch lg:col-span-1">
+              <CardHeader className="px-2.5 pb-1 pt-2.5 sm:px-3.5 sm:pt-3">
+                <Button variant="ghost" onClick={() => setShowCardManager(true)}
+                  className="h-6 w-fit gap-1.5 p-0 text-xs font-medium text-muted-foreground sm:text-sm">
+                  <span className="flex size-6 items-center justify-center rounded-md bg-muted text-primary"><CreditCard className="size-3.5" /></span>
                   Faturas do Mês
-                </CardTitle>
-                <div className="w-7 h-7 sm:w-10 sm:h-10 bg-indigo-500/10 rounded-xl flex items-center justify-center text-indigo-500">
-                  <CreditCard className="h-3 w-3 sm:h-5 sm:w-5" />
-                </div>
+                </Button>
               </CardHeader>
-              <CardContent className="px-3 sm:px-6 pb-3 sm:pb-6 space-y-2">
+              <CardContent className="space-y-2 px-2.5 pb-2.5 sm:px-3.5 sm:pb-3">
                 <div>
-                  <div className="whitespace-nowrap text-base sm:text-2xl font-semibold text-foreground">
+                  <div className="break-words text-base font-semibold leading-tight tabular-nums sm:text-xl">
                     {formatCurrency(totalOpenInvoices)}
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-1">
@@ -986,58 +653,8 @@ const Dashboard = () => {
           )}
         </div>
 
-        <EmergencyReserveCard reserve={reserve} />
-
-        {/* Resumo das Metas */}
-        {!showCategoryManager && !showBudgetManager && !showGoalManager && goals && goals.filter(goal => goal.status === 'active').length > 0 && (
-          <Card className="border-0 shadow-sm bg-card">
-            <CardHeader className="pb-3 px-4 sm:px-6">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base sm:text-lg font-medium text-foreground flex items-center gap-2">
-                  <Target className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
-                  Metas de Economia
-                </CardTitle>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowGoalManager(true)}
-                  className="text-xs sm:text-sm"
-                >
-                  Ver Todas
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="px-4 sm:px-6 pb-4">
-              <div className="grid gap-3 sm:gap-4">
-                {goals.filter(goal => goal.status === 'active').slice(0, 3).map((goal) => {
-                  const progress = goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0;
-                  const progressColor = progress >= 100 ? 'bg-green-500' : progress >= 75 ? 'bg-blue-500' : progress >= 50 ? 'bg-yellow-500' : 'bg-gray-300';
-                  
-                  return (
-                    <div key={goal.id} className="p-3 sm:p-4 bg-muted/50 rounded-lg">
-                      <div className="flex items-center justify-between mb-2">
-                        <h4 className="font-medium text-sm sm:text-base text-foreground">{goal.title}</h4>
-                        <span className="text-xs sm:text-sm text-secondary">
-                          {Math.round(progress)}%
-                        </span>
-                      </div>
-                      <div className="w-full bg-gray-200 rounded-full h-2 mb-2">
-                        <div 
-                          className={`h-2 rounded-full transition-all duration-300 ${progressColor}`}
-                          style={{ width: `${Math.min(progress, 100)}%` }}
-                        ></div>
-                      </div>
-                      <div className="flex justify-between text-xs sm:text-sm text-secondary">
-                        <span>{formatCurrency(goal.current_amount)}</span>
-                        <span>{formatCurrency(goal.target_amount)}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
-        )}
+        <SavingsCard reserve={reserve} goals={goals} onViewGoals={() => openGoals()} onNewGoal={() => openGoals(true)} />
+        <DashboardBudgetsCard month={displayedMonth} onView={() => openBudgets()} onCreate={() => openBudgets(true)} />
 
         {/* Seção de Gráficos */}
         {showCharts && (
@@ -1115,7 +732,7 @@ const Dashboard = () => {
                   <div className={`whitespace-nowrap text-2xl font-semibold ${tagFilterBalance >= 0 ? 'text-primary' : 'text-destructive'}`}>
                     {formatCurrency(tagFilterBalance)}
                   </div>
-                  <p className="text-xs text-secondary">
+                  <p className="text-xs text-muted-foreground">
                     {currentMonthTransactions.length} {currentMonthTransactions.length === 1 ? "transação" : "transações"} no filtro atual
                   </p>
                 </div>
@@ -1124,7 +741,7 @@ const Dashboard = () => {
             <CardContent className="px-4 sm:px-6 pb-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="rounded-lg bg-primary/10 p-3">
-                  <p className="text-xs font-medium text-secondary">
+                  <p className="text-xs font-medium text-muted-foreground">
                     Receitas com {selectedTagIds.length === 1 ? "a tag" : "as tags"}
                   </p>
                   <p className="mt-1 whitespace-nowrap text-lg font-semibold text-primary">
@@ -1132,7 +749,7 @@ const Dashboard = () => {
                   </p>
                 </div>
                 <div className="rounded-lg bg-destructive/10 p-3">
-                  <p className="text-xs font-medium text-secondary">
+                  <p className="text-xs font-medium text-muted-foreground">
                     Despesas com {selectedTagIds.length === 1 ? "a tag" : "as tags"}
                   </p>
                   <p className="mt-1 whitespace-nowrap text-lg font-semibold text-destructive">
@@ -1150,7 +767,7 @@ const Dashboard = () => {
             <CardTitle className="text-lg sm:text-xl font-medium text-foreground">
               {hasActiveFilters ? 'Transações Filtradas' : 'Transações do Mês'}
             </CardTitle>
-            <CardDescription className="text-sm text-secondary">
+            <CardDescription className="text-sm text-muted-foreground">
               {currentMonthTransactions.length} transação(ões) {hasActiveFilters ? 'encontrada(s)' : 'registrada(s)'}
               {hasActiveFilters && (
                 <span className="ml-2 text-primary font-medium">
@@ -1187,7 +804,7 @@ const Dashboard = () => {
             )}
           </CardContent>
         </Card>
-      </div>
+      </main>
 
       {/* Modal de Nova Transação */}
       {showTransactionForm && (
@@ -1224,7 +841,10 @@ const Dashboard = () => {
       {showCategoryManager && (
         <div className="fixed inset-0 z-50 bg-background">
           <div className="container mx-auto max-h-[90dvh] overflow-auto overscroll-contain px-4 sm:px-6 py-6">
-            <CategoryManager onBack={() => setShowCategoryManager(false)} />
+            <CategoryManager onBack={() => {
+              setShowCategoryManager(false);
+              void queryClient.invalidateQueries({ queryKey: [...BUDGETS_QUERY_KEY, user?.id] });
+            }} />
           </div>
         </div>
       )}
@@ -1232,8 +852,8 @@ const Dashboard = () => {
       {/* Gerenciador de Orçamentos */}
       {showBudgetManager && (
         <div className="fixed inset-0 z-50 bg-background">
-          <div className="container mx-auto max-h-[90dvh] overflow-auto overscroll-contain px-4 sm:px-6 py-6">
-            <BudgetManager onBack={() => setShowBudgetManager(false)} />
+          <div className="container mx-auto h-dvh overflow-auto overscroll-contain px-3 py-4 sm:px-6">
+            <BudgetManager month={displayedMonth} createOnOpen={createBudgetOnOpen} onBack={() => setShowBudgetManager(false)} />
           </div>
         </div>
       )}
@@ -1241,8 +861,8 @@ const Dashboard = () => {
       {/* Gerenciador de Metas */}
       {showGoalManager && (
         <div className="fixed inset-0 z-50 bg-background">
-          <div className="container mx-auto max-h-[90dvh] overflow-auto overscroll-contain px-4 sm:px-6 py-6">
-            <GoalManager onBack={() => setShowGoalManager(false)} />
+          <div className="container mx-auto h-dvh overflow-auto overscroll-contain px-3 py-4 sm:px-6">
+            <GoalManager createOnOpen={createGoalOnOpen} onBack={() => setShowGoalManager(false)} />
           </div>
         </div>
       )}
@@ -1301,7 +921,7 @@ const Dashboard = () => {
 
       {/* Modal de Detalhamento do Balanço */}
       <BalanceDetailModal
-        isOpen={balanceDetailModal.isOpen}
+        isOpen={balanceDetailModal.isOpen && (balanceDetailModal.type === 'monthly' || balanceReady)}
         onClose={() => setBalanceDetailModal({ isOpen: false, type: 'monthly' })}
         type={balanceDetailModal.type}
         transactions={transactions}
@@ -1312,6 +932,8 @@ const Dashboard = () => {
         accumulatedBalance={accumulatedBalance}
         paidTransactionBalance={paidTransactionBalance}
         reserveDeduction={reserveDeduction}
+        goalDeduction={goalDeduction}
+        goalMovements={goalMovements}
         reserveMovements={reserveMovements}
         previousMonthBalance={isFutureMonth ? 0 : previousMonthBalance}
       />

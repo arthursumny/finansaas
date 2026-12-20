@@ -66,6 +66,8 @@ export const useTransactions = () => {
 
   const {
     data: transactions = [],
+    dataUpdatedAt,
+    isError,
     isLoading: transactionsLoading,
     refetch: refetchQuery,
   } = useQuery<Transaction[]>({
@@ -638,6 +640,8 @@ export const useTransactions = () => {
     updateInstallmentGroup,
     deleteAllRecurringTransactions,
     updateAllRecurringTransactions,
+    dataUpdatedAt,
+    isError,
     refetch,
   };
 };

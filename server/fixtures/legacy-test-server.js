@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 
-export async function startLegacyTestServer(context, seed) {
+export async function startLegacyTestServer(context, seed, schema = "schema-dbc6d23.sql") {
   const dataDir = mkdtempSync(join(tmpdir(), "finansaas-legacy-"));
   const databasePath = join(dataDir, "test.sqlite");
   let server;
@@ -21,7 +21,7 @@ export async function startLegacyTestServer(context, seed) {
   const legacy = new Database(databasePath);
   try {
     legacy.pragma("foreign_keys = ON");
-    legacy.exec(readFileSync(new URL("./schema-dbc6d23.sql", import.meta.url), "utf8"));
+    legacy.exec(readFileSync(new URL(schema, import.meta.url), "utf8"));
     seed(legacy);
   } finally {
     legacy.close();

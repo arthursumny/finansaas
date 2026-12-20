@@ -1,320 +1,77 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { useId, useState, type FormEvent } from 'react';
+import { addDays, format } from 'date-fns';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Goal, GoalFormData } from '@/hooks/useGoals';
+import { Textarea } from '@/components/ui/textarea';
+import { MoneyInput } from '@/components/MoneyInput';
+import type { Goal, GoalFormData } from '@/hooks/useGoals';
 
-interface GoalEditModalProps {
-  isOpen: boolean;
+export function GoalEditModal({ goal, onClose, onSave }: {
+  goal: Goal | null;
   onClose: () => void;
-  onSubmit: (data: GoalFormData) => Promise<void>;
-  goal?: Goal | null;
-  isEditing?: boolean;
-}
+  onSave: (data: GoalFormData) => Promise<void>;
+}) {
+  const field = useId();
+  const [title, setTitle] = useState(goal?.title ?? '');
+  const [description, setDescription] = useState(goal?.description ?? '');
+  const [amount, setAmount] = useState(goal?.target_amount ?? 0);
+  const [date, setDate] = useState(goal?.target_date ?? '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const tomorrow = format(addDays(new Date(), 1), 'yyyy-MM-dd');
 
-/**
- * Modal para criar e editar metas de economia
- */
-export const GoalEditModal = ({
-  isOpen,
-  onClose,
-  onSubmit,
-  goal,
-  isEditing = false,
-}: GoalEditModalProps) => {
-  const [formData, setFormData] = useState<GoalFormData>({
-    title: '',
-    target_amount: 0,
-    target_date: '',
-    period: 'monthly',
-  });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errors, setErrors] = useState<{
-    title?: string;
-    target_amount?: string;
-    target_date?: string;
-  }>({});
-
-  // Preencher formulário quando estiver editando
-  useEffect(() => {
-    if (isEditing && goal) {
-      setFormData({
-        title: goal.title,
-        target_amount: goal.target_amount,
-        target_date: goal.target_date ? new Date(goal.target_date).toISOString().split('T')[0] : '',
-        period: goal.period,
-      });
-    } else {
-      setFormData({
-        title: '',
-        target_amount: 0,
-        target_date: '',
-        period: 'monthly',
-      });
-    }
-    setErrors({});
-  }, [isEditing, goal, isOpen]);
-
-  /**
-   * Valida o formulário
-   */
-  const validateForm = (): boolean => {
-    const newErrors: typeof errors = {};
-
-    if (!formData.title.trim()) {
-      newErrors.title = 'Digite um título para a meta';
-    }
-
-    if (!formData.target_amount || formData.target_amount <= 0) {
-      newErrors.target_amount = 'O valor deve ser maior que zero';
-    }
-
-    if (!formData.target_date) {
-      newErrors.target_date = 'Selecione uma data limite';
-    } else {
-      const targetDate = new Date(formData.target_date);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      
-      if (targetDate <= today) {
-        newErrors.target_date = 'A data limite deve ser futura';
-      }
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  /**
-   * Manipula o envio do formulário
-   */
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!validateForm()) {
-      return;
-    }
-
-    setIsSubmitting(true);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (saving) return;
+    if (!title.trim() || !amount) { setError('Informe o título e um valor maior que zero.'); return; }
+    if (date && date < tomorrow) { setError('Informe uma data futura para o prazo.'); return; }
+    setError('');
+    setSaving(true);
     try {
-      await onSubmit(formData);
+      await onSave({
+        title: title.trim(), description: description.trim() || null, target_amount: amount, target_date: date || null,
+      });
       onClose();
-    } catch (error) {
-      // Erro já tratado no hook useGoals
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível salvar a meta.');
     } finally {
-      setIsSubmitting(false);
+      setSaving(false);
     }
-  };
-
-  /**
-   * Manipula o fechamento do modal
-   */
-  const handleClose = () => {
-    if (!isSubmitting) {
-      onClose();
-    }
-  };
-
-  /**
-   * Formata valor monetário para exibição
-   */
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    }).format(value);
-  };
-
-  /**
-   * Calcula a data mínima (amanhã)
-   */
-  const getMinDate = () => {
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    return tomorrow.toISOString().split('T')[0];
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            {isEditing ? 'Editar Meta' : 'Nova Meta de Economia'}
-          </DialogTitle>
+    <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
+        <DialogHeader className="pr-6">
+          <DialogTitle>{goal ? 'Editar meta' : 'Nova meta'}</DialogTitle>
+          <DialogDescription>Defina quanto deseja guardar nesta caixinha.</DialogDescription>
         </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Título da Meta */}
-          <div className="space-y-3">
-            <Label htmlFor="title" className="text-sm font-medium text-foreground">
-              Título da Meta
-            </Label>
-            <Input
-              id="title"
-              type="text"
-              placeholder="Ex: Viagem para Europa, Carro novo..."
-              value={formData.title}
-              onChange={(e) => {
-                setFormData(prev => ({ ...prev, title: e.target.value }));
-                if (errors.title) {
-                  setErrors(prev => ({ ...prev, title: undefined }));
-                }
-              }}
-              className={`h-11 ${
-                errors.title ? 'border-destructive' : ''
-              }`}
-              required
-              disabled={isSubmitting}
-            />
-            {errors.title && (
-              <p className="text-sm text-destructive">{errors.title}</p>
-            )}
+        <form onSubmit={submit} className="grid gap-4">
+          <div className="grid gap-2">
+            <Label htmlFor={field + '-title'}>Título</Label>
+            <Input id={field + '-title'} value={title} onChange={(event) => setTitle(event.target.value)} required disabled={saving} />
           </div>
-
-          {/* Valor da Meta */}
-          <div className="space-y-3">
-            <Label htmlFor="target_amount" className="text-sm font-medium text-foreground">
-              Valor da Meta
-            </Label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">
-                R$
-              </span>
-              <Input
-                id="target_amount"
-                type="number"
-                placeholder="0,00"
-                value={formData.target_amount || ''}
-                onChange={(e) => {
-                  const value = parseFloat(e.target.value) || 0;
-                  setFormData(prev => ({ ...prev, target_amount: value }));
-                  if (errors.target_amount) {
-                    setErrors(prev => ({ ...prev, target_amount: undefined }));
-                  }
-                }}
-                className={`h-11 pl-10 ${
-                  errors.target_amount ? 'border-destructive' : ''
-                }`}
-                min="0"
-                step="0.01"
-                required
-                disabled={isSubmitting}
-              />
-            </div>
-            {errors.target_amount && (
-              <p className="text-sm text-destructive">{errors.target_amount}</p>
-            )}
-            {formData.target_amount > 0 && (
-              <p className="text-sm text-muted-foreground">
-                Valor: {formatCurrency(formData.target_amount)}
-              </p>
-            )}
+          <div className="grid gap-2">
+            <Label htmlFor={field + '-description'}>Descrição (opcional)</Label>
+            <Textarea id={field + '-description'} value={description} onChange={(event) => setDescription(event.target.value)} disabled={saving} />
           </div>
-
-          {/* Data Limite */}
-          <div className="space-y-3">
-            <Label htmlFor="target_date" className="text-sm font-medium text-foreground">
-              Data Limite
-            </Label>
-            <Input
-              id="target_date"
-              type="date"
-              value={formData.target_date}
-              onChange={(e) => {
-                setFormData(prev => ({ ...prev, target_date: e.target.value }));
-                if (errors.target_date) {
-                  setErrors(prev => ({ ...prev, target_date: undefined }));
-                }
-              }}
-              className={`h-11 ${
-                errors.target_date ? 'border-destructive' : ''
-              }`}
-              min={getMinDate()}
-              required
-              disabled={isSubmitting}
-            />
-            {errors.target_date && (
-              <p className="text-sm text-destructive">{errors.target_date}</p>
-            )}
+          <div className="grid gap-2">
+            <Label htmlFor={field + '-amount'}>Valor da meta</Label>
+            <MoneyInput id={field + '-amount'} value={amount} onChange={setAmount} disabled={saving} />
           </div>
-
-          {/* Período de Contribuição */}
-          <div className="space-y-3">
-            <Label className="text-sm font-medium text-foreground">
-              Período de Contribuição
-            </Label>
-            <Select
-              value={formData.period}
-              onValueChange={(value: 'monthly' | 'yearly') => 
-                setFormData(prev => ({ ...prev, period: value }))
-              }
-              disabled={isSubmitting}
-            >
-              <SelectTrigger className="h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="monthly">
-                  <div className="flex flex-col">
-                    <span>Mensal</span>
-                    <span className="text-xs text-muted-foreground">
-                      Contribuição mensal para a meta
-                    </span>
-                  </div>
-                </SelectItem>
-                <SelectItem value="yearly">
-                  <div className="flex flex-col">
-                    <span>Anual</span>
-                    <span className="text-xs text-muted-foreground">
-                      Contribuição anual para a meta
-                    </span>
-                  </div>
-                </SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="grid gap-2">
+            <Label htmlFor={field + '-date'}>Prazo (opcional)</Label>
+            <Input type="date" id={field + '-date'} value={date} min={tomorrow} onChange={(event) => setDate(event.target.value)} disabled={saving} />
           </div>
-
-          {/* Botões */}
-          <div className="flex gap-3 pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleClose}
-              disabled={isSubmitting}
-              className="flex-1"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="flex-1"
-            >
-              {isSubmitting ? (
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                  {isEditing ? 'Atualizando...' : 'Criando...'}
-                </div>
-              ) : (
-                isEditing ? 'Atualizar Meta' : 'Criar Meta'
-              )}
-            </Button>
-          </div>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <DialogFooter className="gap-2 sm:space-x-0">
+            <Button type="button" variant="outline" disabled={saving} onClick={onClose}>Cancelar</Button>
+            <Button disabled={saving}>{saving ? 'Salvando…' : 'Salvar meta'}</Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
   );
-};
+}

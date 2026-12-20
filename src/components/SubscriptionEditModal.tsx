@@ -283,7 +283,7 @@ export const SubscriptionEditModal = ({
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-3">
-              <Label className="text-sm font-medium text-foreground">Dia de cobranca (1-31)</Label>
+              <Label className="text-sm font-medium text-foreground">Dia de cobrança (1-31)</Label>
               <Input
                 type="text"
                 value={formData.charge_day || ''}

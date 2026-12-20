@@ -113,7 +113,7 @@ export const SubscriptionManager = ({
               Assinaturas Mensais
             </h2>
             <p className="text-muted-foreground">
-              Gerencie suas assinaturas e cobrancas mensais.
+              Gerencie suas assinaturas e cobranças mensais.
             </p>
           </div>
         </div>
@@ -131,7 +131,7 @@ export const SubscriptionManager = ({
               Nenhuma assinatura cadastrada
             </h3>
             <p className="text-muted-foreground mb-4">
-              Cadastre sua primeira assinatura para gerar cobrancas automaticas.
+              Cadastre sua primeira assinatura para gerar cobranças automáticas.
             </p>
             <Button onClick={handleCreateSubscription}>
               <Plus className="w-4 h-4 mr-2" />
@@ -185,7 +185,7 @@ export const SubscriptionManager = ({
                   <span className="font-semibold">{formatCurrency(subscription.amount)}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Dia de cobranca</span>
+                  <span className="text-muted-foreground">Dia de cobrança</span>
                   <span className="font-semibold">{subscription.charge_day}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

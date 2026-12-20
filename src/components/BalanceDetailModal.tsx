@@ -1,10 +1,12 @@
 import React from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
 import { Transaction, transactionMonth } from '../hooks/useTransactions';
-import { reserveBalanceThroughMonth, type ReserveMovement } from '../hooks/useReserve';
+import type { ReserveMovement } from '../hooks/useReserve';
+import { freeBalance, savingsBalanceThroughMonth } from '@/lib/savings';
+import { formatCurrency } from '@/lib/utils';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { TrendingUp, TrendingDown, DollarSign, Calendar, Receipt } from 'lucide-react';
@@ -21,6 +23,8 @@ interface BalanceDetailModalProps {
   accumulatedBalance: number;
   paidTransactionBalance: number;
   reserveDeduction: number;
+  goalDeduction: number;
+  goalMovements: ReserveMovement[];
   reserveMovements: ReserveMovement[];
   previousMonthBalance: number;
 }
@@ -44,16 +48,11 @@ const BalanceDetailModal: React.FC<BalanceDetailModalProps> = ({
   accumulatedBalance,
   paidTransactionBalance,
   reserveDeduction,
+  goalDeduction,
+  goalMovements,
   reserveMovements,
   previousMonthBalance,
 }) => {
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL"
-    }).format(value);
-  };
-
   const formatDate = (date: string) => {
     return format(new Date(date + 'T00:00:00'), "dd/MM/yyyy", { locale: ptBR });
   };
@@ -117,6 +116,8 @@ const BalanceDetailModal: React.FC<BalanceDetailModalProps> = ({
     const sortedMonths = [...new Set([
       ...Object.keys(transactionsByMonth),
       ...reserveMovements.map(movement => movement.date.slice(0, 7)),
+      ...goalMovements.map(movement => movement.date.slice(0, 7)),
+      currentMonthKey,
     ])].sort();
     let accumulatedBalance = 0;
     
@@ -131,22 +132,23 @@ const BalanceDetailModal: React.FC<BalanceDetailModalProps> = ({
         income: monthData.income,
         expenses: monthData.expenses,
         balance: monthBalance,
-        accumulatedBalance: accumulatedBalance - reserveBalanceThroughMonth(reserveMovements, monthKey),
+        accumulatedBalance: freeBalance(accumulatedBalance, savingsBalanceThroughMonth(reserveMovements, monthKey), savingsBalanceThroughMonth(goalMovements, monthKey)),
         isCurrentMonth: monthKey === currentMonthKey
       };
     });
   };
 
-  const monthlyHistory = getMonthlyHistory();
+  const monthlyHistory = isOpen && type === 'accumulated' ? getMonthlyHistory() : [];
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="max-w-4xl max-h-[90dvh] overflow-y-auto p-3 tabular-nums sm:p-6">
+        <DialogHeader className="pr-7">
           <DialogTitle className="flex items-center gap-2">
             <DollarSign className="w-5 h-5" />
             {type === 'monthly' ? 'Detalhamento do Balanço do Mês' : 'Detalhamento do Saldo Atual'}
           </DialogTitle>
+          <DialogDescription className="capitalize">{format(currentDate, "MMMM 'de' yyyy", { locale: ptBR })}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6">
@@ -159,46 +161,56 @@ const BalanceDetailModal: React.FC<BalanceDetailModalProps> = ({
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="text-center p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
-                  <TrendingUp className="w-6 h-6 text-green-600 mx-auto mb-2" />
-                  <div className="text-sm text-muted-foreground">Receitas do Mês</div>
-                  <div className="text-lg font-semibold text-green-600">
-                    {formatCurrency(monthlyIncome)}
-                  </div>
-                </div>
-                <div className="text-center p-4 bg-red-50 dark:bg-red-900/20 rounded-lg">
-                  <TrendingDown className="w-6 h-6 text-red-600 mx-auto mb-2" />
-                  <div className="text-sm text-muted-foreground">Despesas do Mês</div>
-                  <div className="text-lg font-semibold text-red-600">
-                    {formatCurrency(monthlyExpenses)}
-                  </div>
-                </div>
-                <div className="text-center p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                  <DollarSign className="w-6 h-6 text-blue-600 mx-auto mb-2" />
-                  <div className="text-sm text-muted-foreground">
-                    {type === 'monthly' ? 'Balanço do Mês' : 'Saldo Atual'}
-                  </div>
-                  <div className={`text-lg font-semibold ${(type === 'monthly' ? monthlyBalance : accumulatedBalance) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    {formatCurrency(type === 'monthly' ? monthlyBalance : accumulatedBalance)}
-                  </div>
-                </div>
-              </div>
               {type === 'accumulated' ? (
                 <dl className="space-y-2 text-sm">
-                  <div className="flex justify-between gap-4">
-                    <dt>Saldo de lançamentos pagos até o mês</dt>
-                    <dd className="shrink-0 font-semibold">{formatCurrency(paidTransactionBalance)}</dd>
+                  <div className="flex justify-between gap-2">
+                    <dt>Saldo dos lançamentos pagos até o mês</dt>
+                    <dd className="shrink-0 font-medium">{formatCurrency(paidTransactionBalance)}</dd>
                   </div>
-                  <div className="flex justify-between gap-4">
-                    <dt>Dedução da reserva de emergência até o mês</dt>
-                    <dd className="shrink-0 font-semibold">{formatCurrency(reserveDeduction === 0 ? 0 : -reserveDeduction)}</dd>
+                  <div className="flex justify-between gap-2">
+                    <dt>(−) Reserva de emergência</dt>
+                    <dd className="shrink-0 font-medium">{formatCurrency(-reserveDeduction || 0)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt>(−) Metas guardadas</dt>
+                    <dd className="shrink-0 font-medium">{formatCurrency(-goalDeduction || 0)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-2 border-t pt-2 font-semibold">
+                    <dt>(=) Saldo Atual livre</dt>
+                    <dd className="shrink-0">{formatCurrency(accumulatedBalance)}</dd>
                   </div>
                 </dl>
               ) : (
-                <p className="text-sm text-muted-foreground">
-                  Aportes e resgates da reserva de emergência são transferências entre saldos e ficam fora das receitas e despesas.
-                </p>
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="text-center p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                      <TrendingUp className="w-6 h-6 text-green-600 mx-auto mb-2" />
+                      <div className="text-sm text-muted-foreground">Receitas do Mês</div>
+                      <div className="text-lg font-semibold text-green-600">
+                        {formatCurrency(monthlyIncome)}
+                      </div>
+                    </div>
+                    <div className="text-center p-4 bg-red-50 dark:bg-red-900/20 rounded-lg">
+                      <TrendingDown className="w-6 h-6 text-red-600 mx-auto mb-2" />
+                      <div className="text-sm text-muted-foreground">Despesas do Mês</div>
+                      <div className="text-lg font-semibold text-red-600">
+                        {formatCurrency(monthlyExpenses)}
+                      </div>
+                    </div>
+                    <div className="text-center p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                      <DollarSign className="w-6 h-6 text-blue-600 mx-auto mb-2" />
+                      <div className="text-sm text-muted-foreground">
+                        Balanço do Mês
+                      </div>
+                      <div className={`text-lg font-semibold ${monthlyBalance >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {formatCurrency(monthlyBalance)}
+                      </div>
+                    </div>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Aportes e resgates da reserva e das metas são transferências entre saldos e ficam fora das receitas e despesas.
+                  </p>
+                </>
               )}
             </CardContent>
           </Card>
@@ -312,7 +324,7 @@ const BalanceDetailModal: React.FC<BalanceDetailModalProps> = ({
                       currentMonthTransactions
                         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
                         .map((transaction, index) => (
-                          <div key={index} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                          <div key={index} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 p-3">
                             <div className="flex items-center gap-3">
                               <div className={`w-2 h-2 rounded-full ${transaction.type === 'income' ? 'bg-green-500' : 'bg-red-500'}`} />
                               <div>
@@ -350,7 +362,7 @@ const BalanceDetailModal: React.FC<BalanceDetailModalProps> = ({
                   ) : (
                     monthlyHistory.map((month, index) => (
                       <div key={index} className={`p-4 rounded-lg border ${month.isCurrentMonth ? 'border-primary bg-primary/5' : 'border-border'}`}>
-                        <div className="flex items-center justify-between mb-3">
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                           <h4 className="font-semibold">{month.monthName}</h4>
                           {month.isCurrentMonth && (
                             <Badge variant="default">Mês Atual</Badge>

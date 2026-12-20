@@ -2,11 +2,12 @@ import React, { useState, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { MoneyInput } from '@/components/MoneyInput';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -45,6 +46,7 @@ export const BudgetEditModal = ({
     amount: 0,
     period: 'monthly',
   });
+  const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<{
     category_id?: string;
@@ -105,12 +107,13 @@ export const BudgetEditModal = ({
       return;
     }
 
+    setSubmitError('');
     setIsSubmitting(true);
     try {
       await onSubmit(formData);
       onClose();
     } catch (error) {
-      // Erro já tratado no hook useBudgets
+      setSubmitError(error instanceof Error ? error.message : 'Não foi possível salvar o orçamento.');
     } finally {
       setIsSubmitting(false);
     }
@@ -123,16 +126,6 @@ export const BudgetEditModal = ({
     if (!isSubmitting) {
       onClose();
     }
-  };
-
-  /**
-   * Formata valor monetário para exibição
-   */
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    }).format(value);
   };
 
   /**
@@ -150,12 +143,13 @@ export const BudgetEditModal = ({
   const availableCategories = getAvailableCategories();
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-md">
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) handleClose(); }}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto p-4 sm:max-w-md sm:p-6">
         <DialogHeader>
           <DialogTitle>
-            {isEditing ? 'Editar Orçamento' : 'Novo Orçamento'}
+            {isEditing ? 'Editar orçamento' : 'Novo orçamento'}
           </DialogTitle>
+          <DialogDescription>Defina um limite de gastos por categoria.</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -174,7 +168,7 @@ export const BudgetEditModal = ({
               }}
               disabled={isSubmitting || isEditing}
             >
-              <SelectTrigger className={`h-11 ${
+              <SelectTrigger id="category" className={`h-11 ${
                 errors.category_id ? 'border-destructive' : ''
               }`}>
                 <SelectValue placeholder="Selecione uma categoria" />
@@ -206,39 +200,12 @@ export const BudgetEditModal = ({
             <Label htmlFor="amount" className="text-sm font-medium text-foreground">
               Valor do Orçamento
             </Label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">
-                R$
-              </span>
-              <Input
-                id="amount"
-                type="number"
-                placeholder="0,00"
-                value={formData.amount || ''}
-                onChange={(e) => {
-                  const value = parseFloat(e.target.value) || 0;
-                  setFormData(prev => ({ ...prev, amount: value }));
-                  if (errors.amount) {
-                    setErrors(prev => ({ ...prev, amount: undefined }));
-                  }
-                }}
-                className={`h-11 pl-10 ${
-                  errors.amount ? 'border-destructive' : ''
-                }`}
-                min="0"
-                step="0.01"
-                required
-                disabled={isSubmitting}
-              />
-            </div>
-            {errors.amount && (
-              <p className="text-sm text-destructive">{errors.amount}</p>
-            )}
-            {formData.amount > 0 && (
-              <p className="text-sm text-muted-foreground">
-                Valor: {formatCurrency(formData.amount)}
-              </p>
-            )}
+            <MoneyInput id="amount" value={formData.amount} disabled={isSubmitting}
+              onChange={(amount) => {
+                setFormData(prev => ({ ...prev, amount }));
+                setErrors(prev => ({ ...prev, amount: undefined }));
+              }} />
+            {errors.amount && <p className="text-sm text-destructive">{errors.amount}</p>}
           </div>
 
           {/* Período */}
@@ -253,7 +220,7 @@ export const BudgetEditModal = ({
               }
               disabled={isSubmitting}
             >
-              <SelectTrigger className="h-11">
+              <SelectTrigger id="period" className="h-11">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -277,8 +244,8 @@ export const BudgetEditModal = ({
             </Select>
           </div>
 
-          {/* Botões */}
-          <div className="flex gap-3 pt-4">
+          {submitError && <p role="alert" className="text-sm text-destructive">{submitError}</p>}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <Button
               type="button"
               variant="outline"

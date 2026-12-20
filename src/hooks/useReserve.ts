@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 
-type ReserveMovementInput = {
+export type ReserveMovementInput = {
   type: 'deposit' | 'withdrawal';
   amount: number;
   date: string;
@@ -18,15 +18,6 @@ type Reserve = {
   balance: number;
   movements: ReserveMovement[];
 };
-
-export function reserveBalanceThroughMonth(movements: ReserveMovement[], month: string) {
-  const cents = movements.reduce((sum, movement) => {
-    if (movement.date.slice(0, 7) > month) return sum;
-    const amount = BigInt(Math.round(movement.amount * 100));
-    return sum + (movement.type === 'deposit' ? amount : -amount);
-  }, 0n);
-  return Number(cents) / 100;
-}
 
 export function useReserve() {
   const { user } = useAuth();

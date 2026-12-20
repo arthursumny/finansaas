@@ -9,6 +9,8 @@ import { createPublicApiRouter } from "./public-api.js";
 import { accountConfirmationTemplate, emailConfirmationTemplate, isEmailEnabled, passwordResetTemplate, sendEmail } from "./email.js";
 import { registerCardRoutes } from "./cards.js";
 import { registerInstallmentRoutes } from "./installments.js";
+import { goalStatus, migrateGoalMovements, registerGoalRoutes } from "./goals.js";
+import { registerBudgetRoutes } from "./budgets.js";
 import { registerReserveRoutes } from "./reserve.js";
 import { normalizeSubscription, registerSubscriptionRoutes, saveSubscriptionChanges } from "./subscriptions.js";
 
@@ -470,6 +472,7 @@ function initSchema() {
     db.exec("ALTER TABLE subscriptions ADD COLUMN payment_method TEXT DEFAULT 'cash'");
   }
 
+  migrateGoalMovements(db);
   cleanupExpiredSessions();
 
   for (const table of [
@@ -665,6 +668,12 @@ function pickWritable(table, item, mode) {
     if (columns.has(key)) row[key] = normalizeValue(value);
   }
 
+  if (table === "goals") {
+    delete row.current_amount;
+    delete row.completed_at;
+    if (!["active", "paused", "cancelled"].includes(row.status)) delete row.status;
+  }
+
   if (mode === "insert") {
     if (columns.has("id") && !row.id) row.id = randomUUID();
     if (columns.has("created_at") && !row.created_at) row.created_at = now();
@@ -703,6 +712,10 @@ function insertRows(table, values, options = {}, user) {
       let row = pickWritable(table, value, "insert");
       if (columns.has("user_id")) row.user_id = user.id;
       if (table === "profiles") row.id = user.id;
+      if (table === "goals") {
+        row.current_amount = 0;
+        Object.assign(row, goalStatus({ ...row, completed_at: null }, now()));
+      }
 
       if (table === "subscriptions") row = normalizeSubscription(db, user.id, row);
 
@@ -758,6 +771,22 @@ function updateRows(table, values, filters, user) {
     return db.transaction(() => {
       const matching = selectRows(table, { filters, orders: [] }, user);
       return saveSubscriptionChanges(db, user.id, matching, row, quoteIdentifier).map(hydrateRow);
+    }).immediate();
+  }
+
+  if (table === "goals") {
+    const row = pickWritable(table, values, "update");
+    delete row.id;
+    delete row.user_id;
+    return db.transaction(() => {
+      const matching = selectRows(table, { filters, orders: [] }, user);
+      return matching.map((goal) => {
+        const changes = { ...row, ...goalStatus({ ...goal, ...row }, row.updated_at) };
+        const assignments = Object.keys(changes).map((key) => `${quoteIdentifier(key)} = ?`).join(", ");
+        db.prepare(`UPDATE goals SET ${assignments} WHERE id = ? AND user_id = ?`)
+          .run(...Object.values(changes), goal.id, user.id);
+        return { ...goal, ...changes };
+      });
     }).immediate();
   }
 
@@ -1458,6 +1487,8 @@ app.post("/api/query", requireUser, requireSession, (req, res) => {
 registerCardRoutes(app, { db, requireUser, requireSession });
 registerInstallmentRoutes(app, { db, requireUser, requireSession });
 registerReserveRoutes(app, { db, requireUser, requireSession });
+registerGoalRoutes(app, { db, requireUser, requireSession });
+registerBudgetRoutes(app, { db, requireUser, requireSession, withInvoiceMonth });
 registerSubscriptionRoutes(app, { db, requireUser, requireSession });
 
 app.use("/api", (_req, res) => {
