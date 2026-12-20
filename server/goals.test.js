@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { startLegacyTestServer } from "./fixtures/legacy-test-server.js";
 import { migrateGoalMovements } from "./goals.js";
+import { freeBalance, savingsBalanceThroughMonth } from "../src/lib/savings.ts";
 
 test("metas migram de 4093749 e mantêm movimentos, saldo e status isolados por sessão", async (context) => {
   const legacyRows = {};
@@ -32,6 +33,16 @@ test("metas migram de 4093749 e mantêm movimentos, saldo e status isolados por 
   const oldMovements = () => db.prepare("SELECT type, amount, date, note FROM goal_movements WHERE goal_id = 'old-goal'").all();
   const expectedOpening = [{ type: "deposit", amount: 5012, date: "2025-02-10", note: "Saldo anterior à migração" }];
   assert.deepEqual(oldMovements(), expectedOpening);
+  const migratedMovements = oldMovements().map((movement) => ({
+    ...movement, amount: movement.amount / 100, goal_id: legacyGoal.id,
+  }));
+  const reserve = 750.12;
+  const januaryGoals = savingsBalanceThroughMonth(migratedMovements, "2025-01");
+  const februaryGoals = savingsBalanceThroughMonth(migratedMovements, "2025-02");
+  assert.equal(reserve + legacyGoal.current_amount, 800.24);
+  assert.equal(februaryGoals, legacyGoal.current_amount);
+  assert.equal(freeBalance(2000, reserve, januaryGoals), 1249.88);
+  assert.equal(freeBalance(2000, reserve, februaryGoals), 1199.76);
   migrateGoalMovements(db);
   assert.deepEqual(oldMovements(), expectedOpening);
   for (const table of preservedTables) assert.deepEqual(db.prepare(`SELECT * FROM ${table}`).all(), legacyRows[table]);
@@ -70,6 +81,24 @@ test("metas migram de 4093749 e mantêm movimentos, saldo e status isolados por 
   const deposit = { type: "deposit", amount: 100.075, date: "2024-02-29", note: "  Trabalho extra  " };
   const withdrawal = { type: "withdrawal", amount: 40.08, date: "2024-03-01" };
 
+  for (const target of [0, -5, "abc", "100", null, true, NaN, Infinity]) {
+    const insert = await query(token, "goals", "insert", {
+      values: { title: "Alvo inválido", period: "custom", target_amount: target },
+    });
+    const edit = await update({ target_amount: target });
+    for (const result of [insert, edit]) {
+      assert.equal(result.status, 400);
+      assert.match(result.body.error.message, /valor da meta inválido/i);
+    }
+  }
+  const missingTarget = await query(token, "goals", "insert", { values: { title: "Sem alvo", period: "custom" } });
+  assert.equal(missingTarget.status, 400);
+  assert.match(missingTarget.body.error.message, /valor da meta inválido/i);
+  const partialEdit = await update({ description: "Transporte" });
+  assert.equal(partialEdit.status, 200);
+  assert.equal(partialEdit.body.data.target_amount, 100);
+  assert.equal((await read()).body.goals.length, 1);
+
   for (const invalid of [
     { type: "transfer" }, { amount: 0 }, { amount: -1 }, { amount: 0.004 }, { amount: null },
     { amount: "10" }, { amount: Number.MAX_VALUE }, { date: "2025-02-29" }, { date: "2024-04-31" },
@@ -94,10 +123,18 @@ test("metas migram de 4093749 e mantêm movimentos, saldo e status isolados por 
   assert.ok(completed.completed_at);
   assert.equal(completed.current_amount, 100.08);
 
+  const outOfOrder = await move({ ...withdrawal, date: "2024-02-28" });
+  assert.equal(outOfOrder.status, 400);
+  assert.match(outOfOrder.body.error.message, /saldo da meta negativo na ordem das datas/);
+  assert.deepEqual((await read()).body.movements, [added]);
+  assert.deepEqual(await readGoal(), completed);
+
   const manual = await update({ current_amount: 500, completed_at: "2000-01-01" });
   assert.equal(manual.body.data.current_amount, 100.08);
   assert.equal(manual.body.data.completed_at, completed.completed_at);
   const raised = await update({ target_amount: 101 });
+  assert.equal(raised.status, 200);
+  assert.equal(raised.body.data.target_amount, 101);
   assert.equal(raised.body.data.status, "active");
   assert.equal(raised.body.data.completed_at, null);
   assert.equal((await update({ target_amount: 100 })).body.data.status, "completed");
@@ -119,6 +156,36 @@ test("metas migram de 4093749 e mantêm movimentos, saldo e status isolados por 
   assert.deepEqual((await read(other)).body, empty);
   assert.deepEqual((await read()).body, afterWithdrawal);
 
+  const laterDeposit = await move({ ...deposit, amount: 70, date: "2024-03-02" });
+  assert.equal(laterDeposit.status, 201);
+  const beforeRejectedDelete = (await read()).body;
+  const outOfOrderDelete = await remove(added.id);
+  assert.equal(outOfOrderDelete.status, 400);
+  assert.match(outOfOrderDelete.body.error.message, /saldo da meta negativo na ordem das datas/);
+  assert.deepEqual((await read()).body, beforeRejectedDelete);
+  assert.equal((await remove(laterDeposit.body.movement.id)).status, 200);
+
+  // A API anterior permitia resgates fora da ordem cronológica.
+  const oldTimeline = await query(token, "goals", "insert", {
+    values: { title: "Histórico invertido", period: "custom", target_amount: 100 },
+    single: true,
+  });
+  assert.equal(oldTimeline.status, 200);
+  const timelineId = oldTimeline.body.data.id;
+  db.prepare(`
+    INSERT INTO goal_movements (id, user_id, goal_id, type, amount, date, created_at)
+    VALUES ('old-withdrawal', ?, ?, 'withdrawal', 2000, '2024-03-01', '2024-03-01T10:00:00.000Z')
+  `).run(userId, timelineId);
+  const beforeRejectedDeposit = (await read()).body;
+  const outOfOrderDeposit = await move({ ...deposit, date: "2024-03-02" }, token, timelineId);
+  assert.equal(outOfOrderDeposit.status, 400);
+  assert.match(outOfOrderDeposit.body.error.message, /saldo da meta negativo na ordem das datas/);
+  assert.deepEqual((await read()).body, beforeRejectedDeposit);
+  assert.equal((await move({ ...deposit, amount: 30 }, token, timelineId)).status, 201);
+  assert.equal((await read()).body.goals.find((goal) => goal.id === timelineId).current_amount, 10);
+  const deleteTimeline = await query(token, "goals", "delete", { filters: [{ ...filter[0], value: timelineId }] });
+  assert.equal(deleteTimeline.body.data.length, 1);
+
   const concurrent = await Promise.all([move({ ...withdrawal, amount: 50 }), move({ ...withdrawal, amount: 50 })]);
   assert.deepEqual(concurrent.map(({ status }) => status).sort(), [201, 400]);
   assert.equal((await readGoal()).current_amount, 10);
@@ -139,4 +206,22 @@ test("metas migram de 4093749 e mantêm movimentos, saldo e status isolados por 
   assert.deepEqual((await read()).body, empty);
   assert.equal(db.prepare("SELECT 1 FROM goal_movements WHERE goal_id = ?").get(id), undefined);
   assert.deepEqual(db.pragma("foreign_key_check"), []);
+});
+
+test("saldo livre limita a dedução mensal de cada caixinha a zero", () => {
+  const reserveMovements = [
+    { type: "withdrawal", amount: 30, date: "2025-01-01" },
+    { type: "deposit", amount: 50, date: "2025-02-01" },
+  ];
+  const goalMovements = [
+    ...reserveMovements.map((movement) => ({ ...movement, goal_id: "goal-a" })),
+    { type: "deposit", amount: 40, date: "2025-01-01", goal_id: "goal-b" },
+  ];
+  const januaryReserve = savingsBalanceThroughMonth(reserveMovements, "2025-01");
+  const januaryGoals = savingsBalanceThroughMonth(goalMovements, "2025-01");
+  assert.equal(januaryReserve, 0);
+  assert.equal(januaryGoals, 40);
+  assert.equal(freeBalance(100, januaryReserve, januaryGoals), 60);
+  assert.equal(savingsBalanceThroughMonth(reserveMovements, "2025-02"), 20);
+  assert.equal(savingsBalanceThroughMonth(goalMovements, "2025-02"), 60);
 });

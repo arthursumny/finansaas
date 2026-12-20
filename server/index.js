@@ -660,9 +660,19 @@ function buildWhere(table, filters, params, user) {
   return clauses.length ? ` WHERE ${clauses.join(" AND ")}` : "";
 }
 
+function validateGoalTarget(targetAmount) {
+  if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
+    throw new Error("Valor da meta inválido. Informe um número finito maior que zero.");
+  }
+}
+
 function pickWritable(table, item, mode) {
   const columns = tableColumns.get(table);
   const row = {};
+
+  if (table === "goals" && (mode === "insert" || Object.hasOwn(item ?? {}, "target_amount"))) {
+    validateGoalTarget(item?.target_amount);
+  }
 
   for (const [key, value] of Object.entries(item || {})) {
     if (columns.has(key)) row[key] = normalizeValue(value);
@@ -781,7 +791,9 @@ function updateRows(table, values, filters, user) {
     return db.transaction(() => {
       const matching = selectRows(table, { filters, orders: [] }, user);
       return matching.map((goal) => {
-        const changes = { ...row, ...goalStatus({ ...goal, ...row }, row.updated_at) };
+        const updatedGoal = { ...goal, ...row };
+        validateGoalTarget(updatedGoal.target_amount);
+        const changes = { ...row, ...goalStatus(updatedGoal, row.updated_at) };
         const assignments = Object.keys(changes).map((key) => `${quoteIdentifier(key)} = ?`).join(", ");
         db.prepare(`UPDATE goals SET ${assignments} WHERE id = ? AND user_id = ?`)
           .run(...Object.values(changes), goal.id, user.id);

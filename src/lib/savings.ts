@@ -1,11 +1,19 @@
 import type { ReserveMovement } from '@/hooks/useReserve';
 
-export function savingsBalanceThroughMonth(movements: ReserveMovement[], month: string) {
-  const cents = movements.reduce((sum, movement) => {
-    if (movement.date.slice(0, 7) > month) return sum;
+type SavingsMovement = Pick<ReserveMovement, 'amount' | 'date' | 'type'> & { goal_id?: string };
+
+export function savingsBalanceThroughMonth(movements: SavingsMovement[], month: string) {
+  const balances = new Map<string | undefined, bigint>();
+  for (const movement of movements) {
+    if (movement.date.slice(0, 7) > month) continue;
     const amount = BigInt(Math.round(movement.amount * 100));
-    return sum + (movement.type === 'deposit' ? amount : -amount);
-  }, 0n);
+    const balance = balances.get(movement.goal_id) ?? 0n;
+    balances.set(movement.goal_id, balance + (movement.type === 'deposit' ? amount : -amount));
+  }
+  let cents = 0n;
+  for (const balance of balances.values()) {
+    if (balance > 0n) cents += balance;
+  }
   return Number(cents) / 100;
 }
 
